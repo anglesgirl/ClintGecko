@@ -1,0 +1,95 @@
+name: Clint Gecko Home Test APK
+on:
+  push:
+    branches:
+      - test/javbrowser-home-extension
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: clint-home-test-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+
+      - name: Set up native build cache
+        uses: ./.github/actions/native-cache
+
+      - name: Cache Gradle Wrapper JAR
+        id: cache-wrapper-jar
+        uses: actions/cache@v5
+        with:
+          path: gradle/wrapper/gradle-wrapper.jar
+          key: gradle-wrapper-jar-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Provision Gradle Wrapper JAR
+        if: steps.cache-wrapper-jar.outputs.cache-hit != 'true'
+        run: |
+          GRADLE_VERSION=$(grep -oP '(?<=gradle-)[0-9]+\.[0-9]+(\.[0-9]+)?(?=-bin\.zip)' gradle/wrapper/gradle-wrapper.properties)
+          cp gradle/wrapper/gradle-wrapper.properties /tmp/gradle-wrapper.properties.bak
+          curl -fL -o /tmp/gradle-bin.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          unzip -q /tmp/gradle-bin.zip -d /tmp/gradle-dist
+          "/tmp/gradle-dist/gradle-${GRADLE_VERSION}/bin/gradle" wrapper --gradle-version "$GRADLE_VERSION" --distribution-type bin
+          cp /tmp/gradle-wrapper.properties.bak gradle/wrapper/gradle-wrapper.properties
+
+      - name: Grant Execute Permission for Gradle Wrapper
+        run: chmod +x gradlew
+
+      - name: Generate temporary test signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/clint-home-test.jks"
+          KEYSTORE_PASS="$(openssl rand -hex 32)"
+          keytool -genkeypair -noprompt \
+            -keystore "$KEYSTORE" \
+            -storepass "$KEYSTORE_PASS" \
+            -keypass "$KEYSTORE_PASS" \
+            -alias clint-home-test \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 3650 \
+            -dname "CN=Clint Gecko Home Test CI, OU=Test, O=Anglesgirl"
+          {
+            printf 'sdk.dir=%s\n' "$ANDROID_HOME"
+            printf 'signingConfig.storeFile=%s\n' "$KEYSTORE"
+            printf 'signingConfig.storePassword=%s\n' "$KEYSTORE_PASS"
+            printf 'signingConfig.keyAlias=clint-home-test\n'
+            printf 'signingConfig.keyPassword=%s\n' "$KEYSTORE_PASS"
+          } > local.properties
+
+      - name: Build test APKs
+        run: ./gradlew assembleGithubRelease
+
+      - name: List generated APKs
+        run: find app/build/outputs/apk/github/release -name '*.apk' -type f -printf '%p\t%s bytes\n' | sort
+
+      - name: Upload universal test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Clint-Home-Test-Universal
+          path: app/build/outputs/apk/github/release/app-github-universal-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload arm64 test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Clint-Home-Test-arm64-v8a
+          path: app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
+          if-no-files-found: warn
+          retention-days: 30
