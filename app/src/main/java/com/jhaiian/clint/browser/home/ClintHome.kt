@@ -85,6 +85,7 @@ import com.jhaiian.clint.browser.menu.onMenuOpenExtensionsSettings
 import com.jhaiian.clint.browser.menu.onMenuOpenProfiles
 import com.jhaiian.clint.browser.menu.onMenuSettings
 import com.jhaiian.clint.history.SearchHistoryManager
+import com.jhaiian.clint.browser.webview.ClintGecko
 import com.jhaiian.clint.profiles.WebProfiles
 import com.jhaiian.clint.downloads.ClintDownloadManager
 import com.jhaiian.clint.downloads.DownloadStatus
@@ -121,13 +122,19 @@ internal const val CLINT_HOME_HOST = "appassets.androidplatform.net"
 internal const val CLINT_HOME_PATH = "/clint/home"
 internal const val CLINT_HOME_URL = "https://$CLINT_HOME_HOST$CLINT_HOME_PATH"
 
+internal fun clintHomeExtensionUrl(): String? = ClintGecko.homepageExtensionUrl()
+
+internal fun isClintHomeExtensionUrl(url: String?): Boolean =
+    ClintGecko.isHomepageExtensionUrl(url)
+
 private const val RECENT_LOAD_LIMIT = 20
 private val ContentMaxWidth = 640.dp
 private val DesktopContentMaxWidth = 960.dp
 
 internal fun isClintHomeUrl(url: String?): Boolean {
     if (url.isNullOrEmpty()) return false
-    return url.substringBefore('#').substringBefore('?').trimEnd('/') == CLINT_HOME_URL
+    return url.substringBefore('#').substringBefore('?').trimEnd('/') == CLINT_HOME_URL ||
+        isClintHomeExtensionUrl(url)
 }
 
 internal class HomeSite(val url: String, val title: String, val faviconUrl: String)

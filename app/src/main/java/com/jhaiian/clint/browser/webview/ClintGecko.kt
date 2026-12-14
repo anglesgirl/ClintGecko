@@ -41,6 +41,7 @@ import com.jhaiian.clint.backup.CookieBackup
 import com.jhaiian.clint.backup.ExtensionBackup
 import com.jhaiian.clint.browser.find.FIND_CURRENT_RGB
 import com.jhaiian.clint.browser.find.FIND_MATCH_RGB
+import com.jhaiian.clint.browser.home.CLINT_HOME_URL
 import com.jhaiian.clint.crash.GeckoCrashService
 import com.jhaiian.clint.customtheme.resolveThemeChrome
 import com.jhaiian.clint.extensions.ClintExtensions
@@ -108,6 +109,20 @@ object ClintGecko {
     private val unsignedQueue = ArrayList<JSONObject>()
 
     @Volatile var foregroundView: WeakReference<ClintWebView>? = null
+
+    fun homepageExtensionUrl(): String? {
+        val meta = extension?.metaData ?: return null
+        val baseUrl = runCatching { meta.javaClass.getField("baseUrl").get(meta) as? String }
+            .getOrNull()?.trimEnd('/') ?: return null
+        if (!baseUrl.startsWith("moz-extension://") || baseUrl.contains('#') || baseUrl.contains('?')) return null
+        return "$baseUrl/home/index.html"
+    }
+
+    fun isHomepageExtensionUrl(url: String?): Boolean {
+        val expected = homepageExtensionUrl() ?: return false
+        val candidate = url?.substringBefore('#')?.substringBefore('?') ?: return false
+        return candidate == expected
+    }
 
     @Volatile var configProvider: (() -> JSONObject)? = null
     @Volatile var fontSizeOverride: Int? = null
@@ -310,8 +325,10 @@ object ClintGecko {
         }
 
         override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
+            if (nativeApp != BG_APP) return null
             val msg = message as? JSONObject ?: return null
             return when (msg.optString("k")) {
+                "home" -> handleHomepageMessage(msg, sender)
                 "obs" -> {
                     handleObservation(msg)
                     null
@@ -323,6 +340,26 @@ object ClintGecko {
                 else -> null
             }
         }
+    }
+
+    private fun handleHomepageMessage(msg: JSONObject, sender: WebExtension.MessageSender): GeckoResult<Any> {
+        val senderUrl = runCatching { sender.url }.getOrNull()
+        val topLevel = runCatching { sender.isTopLevel }.getOrDefault(false)
+        val session = runCatching { sender.session }.getOrNull()
+        val view = viewFor(session)
+        var accepted = false
+        if (topLevel && isHomepageExtensionUrl(senderUrl) && view != null &&
+            view.session === session && view.url == CLINT_HOME_URL && view.isHomepageExtensionPage
+        ) {
+            val action = msg.optString("action")
+            val query = if (msg.has("query")) msg.opt("query") as? String else null
+            val validQuery = action != "search" ||
+                (query != null && query.length <= 256 && query.none { it.code < 0x20 || it.code == 0x7f })
+            if (validQuery && action in setOf("search", "bookmarks", "history", "downloads")) {
+                accepted = view.webViewClient?.handleHomepageAction(view, action, query) == true
+            }
+        }
+        return GeckoResult.fromValue(JSONObject().put("ok", accepted))
     }
 
     private fun onBackgroundPortMessage(msg: JSONObject) {

@@ -22,6 +22,10 @@ import android.app.Activity
 import android.content.Context
 import android.os.SystemClock
 import com.jhaiian.clint.browser.MainActivity
+import com.jhaiian.clint.browser.delegates.onSearchSubmitted
+import com.jhaiian.clint.browser.menu.onMenuBookmarks
+import com.jhaiian.clint.browser.menu.onMenuDownloads
+import com.jhaiian.clint.browser.menu.onMenuHistory
 import com.jhaiian.clint.mediacapture.PageMediaCandidate
 import com.jhaiian.clint.privacy.PrivacyPrefs
 import com.jhaiian.clint.privacy.TrackingParams
@@ -46,6 +50,26 @@ class ClintWebViewClient(
 ) {
 
     fun leavesLinkScope(url: String): Boolean = onLeaveLinkScope(url)
+
+    fun handleHomepageAction(view: ClintWebView, action: String, query: String? = null): Boolean {
+        val activity = view.context as? MainActivity ?: return false
+        if (activity.tabManager.activeTab?.webView !== view) return false
+        val cleanQuery = if (action == "search") {
+            query?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && it.none { char -> char.code < 0x20 || char.code == 0x7f } }
+                ?: return false
+        } else null
+        if (action !in setOf("search", "bookmarks", "history", "downloads")) return false
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed || activity.tabManager.activeTab?.webView !== view) return@runOnUiThread
+            when (action) {
+                "search" -> activity.onSearchSubmitted(cleanQuery!!)
+                "bookmarks" -> activity.onMenuBookmarks()
+                "history" -> activity.onMenuHistory()
+                "downloads" -> activity.onMenuDownloads()
+            }
+        }
+        return true
+    }
 
     @Volatile private var cachedPageUrl: String? = null
 

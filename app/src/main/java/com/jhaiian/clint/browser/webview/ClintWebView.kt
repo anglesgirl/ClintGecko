@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.jhaiian.clint.R
 import com.jhaiian.clint.browser.home.CLINT_HOME_URL
+import com.jhaiian.clint.browser.home.isClintHomeExtensionUrl
 import com.jhaiian.clint.browser.home.isClintHomeUrl
 import com.jhaiian.clint.browser.longshot.LongShot
 import com.jhaiian.clint.media.MediaPlaybackController
@@ -179,6 +180,7 @@ class ClintWebView(
     private var crashRestoreState: GeckoSession.SessionState? = null
 
     val url: String? get() = currentUrl
+    val isHomepageExtensionPage: Boolean get() = currentUrl == CLINT_HOME_URL && isClintHomeExtensionUrl(rawUrl)
     val originalUrl: String? get() = currentUrl
     val title: String? get() = currentTitle
     val bridges = ConcurrentHashMap<String, Any>()
@@ -415,6 +417,7 @@ class ClintWebView(
             showHome(replace)
             return
         }
+        homeShown = false
         if (LongShot.isLongShotUrl(url)) {
             showLongShot(replace = replace)
             return
@@ -437,6 +440,25 @@ class ClintWebView(
     }
 
     private fun showHome(replace: Boolean = false) {
+        homeShown = true
+        pagePainted = false
+        awaitingRealLoad = false
+        currentUrl = CLINT_HOME_URL
+        currentTitle = context.getString(R.string.new_tab)
+        lastFailedUrl = null
+        ensureOpen()
+        val extensionUrl = ClintGecko.homepageExtensionUrl()
+        if (extensionUrl != null) {
+            rawUrl = extensionUrl
+            val loader = GeckoSession.Loader().uri(extensionUrl)
+            if (replace) loader.flags(GeckoSession.LOAD_FLAGS_REPLACE_HISTORY)
+            session.load(loader)
+            return
+        }
+        showNativeHomeFallback(replace)
+    }
+
+    private fun showNativeHomeFallback(replace: Boolean) {
         homeShown = true
         pagePainted = false
         awaitingRealLoad = false
@@ -782,6 +804,7 @@ class ClintWebView(
     private fun mapUrl(raw: String?): String? {
         if (raw == null) return null
         rawUrl = raw
+        if (isClintHomeExtensionUrl(raw)) return CLINT_HOME_URL
         if (raw == "about:blank") return if (homeShown) CLINT_HOME_URL else null
         if (LongShot.isPageUri(raw)) return LongShot.URL
         if (raw.startsWith(ERROR_PAGE_PREFIX) && lastFailedUrl != null) return lastFailedUrl
@@ -827,6 +850,7 @@ class ClintWebView(
             hasUserGesture: Boolean
         ) {
             if (url == "about:blank" && (awaitingRealLoad || recoveryPending || !session.isOpen)) return
+            if (url != null && url != "about:blank" && !isClintHomeExtensionUrl(url)) homeShown = false
             if (url != null && url != "about:blank") awaitingRealLoad = false
             val mapped = mapUrl(url) ?: return
             trackingPermission = perms.firstOrNull { it.permission == GeckoSession.PermissionDelegate.PERMISSION_TRACKING }
@@ -885,6 +909,12 @@ class ClintWebView(
 
         override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
             val target = uri ?: return null
+            if (isClintHomeExtensionUrl(target)) {
+                ClintGecko.main.post {
+                    if (!destroyed && isClintHomeExtensionUrl(rawUrl)) showNativeHomeFallback(replace = true)
+                }
+                return GeckoResult.fromValue("")
+            }
             val parsed = Uri.parse(target)
             val lookup = error.code == WebRequestError.ERROR_UNKNOWN_HOST
             if (webViewClient?.onReceivedError(this@ClintWebView, parsed, lookup) == true) return null

@@ -36,11 +36,11 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "com.jhaiian.clint.gecko"
+        applicationId = "com.anglesgirl.clintgecko.home.test"
         minSdk = 26
         targetSdk = 37
         versionCode = 11
-        versionName = "1.0.9"
+        versionName = "1.0.9-home-test"
 
         externalNativeBuild {
             cmake {

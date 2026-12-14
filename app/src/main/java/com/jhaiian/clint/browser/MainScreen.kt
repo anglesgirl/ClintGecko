@@ -169,7 +169,7 @@ internal fun MainScreen(activity: MainActivity, state: MainUiState) {
             update = { activity.applyWebContentLayout() }
         )
 
-        if (state.isHomePage && !state.isFullscreen) {
+        if (state.isHomePage && !state.isHomepageExtensionPage && !state.isFullscreen) {
             ClintHomeScreen(
                 activity = activity,
                 state = state,

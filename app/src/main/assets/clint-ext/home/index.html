@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Clint Gecko Home Test — New tab</title>
+  <link rel="stylesheet" href="home.css">
+  <script src="home.js" defer></script>
+</head>
+<body>
+  <!--
+    Homepage layout adapted from JavBrowser app/src/main/java/com/example/javbrowser/MainActivity.kt
+    (loadLandingPage). The source project is treated as GPL-3.0-only for this fork. The inspected
+    source contained no separate copyright line. JavBrowser-specific search, rankings, media,
+    clipboard, advertising and history handlers are intentionally omitted.
+  -->
+  <main class="page">
+    <header class="title-row">
+      <div>
+        <p class="eyebrow">START PAGE</p>
+        <h1>Start page</h1>
+      </div>
+      <span class="engine-badge">GeckoView</span>
+    </header>
+
+    <form id="search-form" class="search-container" autocomplete="off">
+      <label class="sr-only" for="search-input">Search with Clint</label>
+      <input id="search-input" class="search-box" type="search" maxlength="256"
+             placeholder="Search the web or enter an address…" autocomplete="off" autocapitalize="off"
+             spellcheck="false">
+      <button class="search-button" type="submit">Search</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <nav class="quick-grid" aria-label="Clint browser features">
+      <button type="button" data-action="bookmarks"><span class="quick-icon">◆</span>Bookmarks</button>
+      <button type="button" data-action="history"><span class="quick-icon">◷</span>History</button>
+      <button type="button" data-action="downloads"><span class="quick-icon">↓</span>Downloads</button>
+    </nav>
+
+    <section aria-labelledby="sites-heading">
+      <div class="section-heading">
+        <h2 id="sites-heading">Quick links</h2>
+        <span>Open in this browser</span>
+      </div>
+      <div class="site-grid">
+        <a href="https://missav.ws/">MissAV</a>
+        <a href="https://jable.tv/">Jable</a>
+        <a href="https://rou.video/home">Rou.Video</a>
+        <a href="https://avjoy.me/">AvJoy</a>
+        <a href="https://pigav.ws/">PigAV</a>
+        <a href="https://avtoday.io/cht/index.html">AVToday</a>
+        <a href="https://www.javhdporn.net/">JavHDPorn</a>
+        <a href="https://7mmtv.sx/">7MMTV</a>
+        <a href="https://avple.tv/">Avple</a>
+        <a href="https://whos.tv/">Whos.tv</a>
+        <a href="https://javday.app/">JAVDAY</a>
+        <a href="https://supjav.com/">SUPJAV</a>
+        <a href="https://www.javrate.com/">JavRate</a>
+        <a href="https://javdb.com/">JavDB</a>
+        <a href="https://javtrailers.com/ja/videos">JavTrailers</a>
+        <a href="https://zt.stripchat.com/">Stripchat</a>
+        <a href="https://cn.pornhub.com/">Pornhub CN</a>
+        <a href="https://www.xvideos.com/">XVideos</a>
+      </div>
+    </section>
+
+    <footer>
+      Pages open in Clint. Browser media capture, downloads, cookies and tabs stay managed by Clint.<br>
+      This adapted page is GPL-3.0 and comes without warranty. <a href="SOURCES.md">Source notes</a> ·
+      <a href="LICENSE">GNU GPL version 3</a>.
+    </footer>
+  </main>
+</body>
+</html>

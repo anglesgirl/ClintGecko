@@ -1,6 +1,7 @@
 package com.jhaiian.clint.browser.delegates
 import com.jhaiian.clint.browser.find.findSuggestionFor
 import com.jhaiian.clint.browser.webview.ClintWebView
+import com.jhaiian.clint.browser.webview.ClintGecko
 import com.jhaiian.clint.browser.home.isClintHomeUrl
 import com.jhaiian.clint.browser.longshot.LongShot
 import com.jhaiian.clint.ui.theme.ThemeMode
@@ -346,6 +347,7 @@ internal fun MainActivity.loadUrl(input: String) {
     val wv = tabManager.activeTab?.webView ?: return
     tabManager.activeTab?.url = url
     uiState.isHomePage = isClintHomeUrl(url)
+    uiState.isHomepageExtensionPage = isClintHomeUrl(url) && ClintGecko.homepageExtensionUrl() != null
     wv.loadUrl(url)
     hideKeyboardOnly()
 }
@@ -368,6 +370,7 @@ internal fun MainActivity.formatUrl(input: String): String {
 internal fun MainActivity.updateAddressBar(url: String) {
     val isHome = isClintHomeUrl(url)
     uiState.isHomePage = isHome
+    uiState.isHomepageExtensionPage = tabManager.activeTab?.webView?.isHomepageExtensionPage == true
     if (uiState.searchOverlayOpen) return
     val shown = if (isHome) "" else url
     val secure = isSecureAddress(shown)
