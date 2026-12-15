@@ -3,6 +3,7 @@ package com.jhaiian.clint.crash
 import android.content.Context
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.preference.PreferenceManager
 import com.jhaiian.clint.util.ignoreErrors
 import java.io.File
 import java.io.PrintWriter
@@ -135,6 +136,19 @@ class CrashHandler(private val context: Context) : Thread.UncaughtExceptionHandl
                 appendLine("--- STACK TRACE ---")
                 appendLine(stackTrace)
                 appendLine("===================")
+            }
+
+            // Persist to prefs synchronously so the stack is visible on the
+            // extensions screen next launch even if the app died on open.
+            runCatching {
+                PreferenceManager.getDefaultSharedPreferences(context).edit()
+                    .putString(
+                        "last_crash_stack",
+                        "[uncaught:${thread.name}] ${throwable.javaClass.name}: ${throwable.message}\n" +
+                            stackTrace.lines().take(25).joinToString("\n")
+                    )
+                    .putLong("last_crash_at", System.currentTimeMillis())
+                    .commit()
             }
 
             val dir = getCrashDir(context)

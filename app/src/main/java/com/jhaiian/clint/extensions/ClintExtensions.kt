@@ -98,12 +98,42 @@ object ClintExtensions {
                     .putString("adblocker_status_state", status.state)
                     .putString("adblocker_status_detail", status.detail)
                     .putLong("adblocker_status_at", status.atMs)
-                    .apply()
+                    .commit()
             }
         }
     }
 
+    /** Last uncaught crash / guarded callback failure, persisted so it is
+     * visible on the extensions screen even after a crash-on-open. */
+    var lastCrash by mutableStateOf("")
+        private set
+    var lastCrashAtMs by mutableStateOf(0L)
+        private set
+
+    fun recordCallbackFailure(where: String, error: Throwable) {
+        val sw = java.io.StringWriter()
+        error.printStackTrace(java.io.PrintWriter(sw))
+        val text = "[$where] ${error.javaClass.name}: ${error.message}\n" +
+            sw.toString().lines().take(25).joinToString("\n")
+        lastCrash = text
+        lastCrashAtMs = System.currentTimeMillis()
+        if (::appContext.isInitialized) {
+            runCatching {
+                PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                    .putString("last_crash_stack", text)
+                    .putLong("last_crash_at", lastCrashAtMs)
+                    .commit()
+            }
+        }
+    }
+
+    private inline fun guard(where: String, block: () -> Unit) {
+        runCatching(block).onFailure { recordCallbackFailure(where, it) }
+    }
+
     private fun loadAdBlockerStatus(prefs: android.content.SharedPreferences) {
+        lastCrash = prefs.getString("last_crash_stack", "").orEmpty()
+        lastCrashAtMs = prefs.getLong("last_crash_at", 0L)
         val state = prefs.getString("adblocker_status_state", null) ?: return
         adBlockerStatus = AdBlockerStatus(
             state,
@@ -226,10 +256,12 @@ object ClintExtensions {
         main.postDelayed({
             refreshPosted = false
             val c = controller ?: return@postDelayed
-            c.list().accept(
-                { list -> applyList(list.orEmpty()) },
-                { loaded = true }
-            )
+            guard("refresh") {
+                c.list().accept(
+                    { list -> guard("applyList") { applyList(list.orEmpty()) } },
+                    { loaded = true }
+                )
+            }
         }, 60)
     }
 
@@ -268,8 +300,8 @@ object ClintExtensions {
 
     private fun register(ext: WebExtension) {
         if (isBuiltIn(ext)) return
-        ext.setActionDelegate(actionDelegate)
-        ext.setTabDelegate(tabDelegate)
+        guard("register.setActionDelegate:${ext.id}") { ext.setActionDelegate(actionDelegate) }
+        guard("register.setTabDelegate:${ext.id}") { ext.setTabDelegate(tabDelegate) }
         ignoreErrors { ext.setDownloadDelegate(downloadDelegate) }
         val known = synchronized(sessions) { sessions.keys.toList() }
         known.forEach { attach(it, ext) }
@@ -284,7 +316,7 @@ object ClintExtensions {
     fun onSessionCreated(session: GeckoSession) {
         synchronized(sessions) { sessions[session] = true }
         val c = controller ?: return
-        extensions.toList().forEach { info -> attach(session, info.raw) }
+        extensions.toList().forEach { info -> guard("onSessionCreated.attach:${info.id}") { attach(session, info.raw) } }
         if (session === activeSession && session.isOpen) ignoreErrors { c.setTabActive(session, true) }
     }
 
@@ -409,7 +441,9 @@ object ClintExtensions {
     }
 
     internal fun toast(res: Int, vararg args: Any) {
-        Toast.makeText(appContext, appContext.getString(res, *args), Toast.LENGTH_SHORT).show()
+        guard("toast") {
+            Toast.makeText(appContext, appContext.getString(res, *args), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun toastOnce(key: String, res: Int, vararg args: Any) {
@@ -922,7 +956,9 @@ object ClintExtensions {
                 return GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, true, true))
             }
             val result = GeckoResult<WebExtension.PermissionPromptResponse>()
-            enqueue(ExtensionPrompt.Install(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
+            guard("prompt.onInstallPromptRequest:${extension.id}") {
+                enqueue(ExtensionPrompt.Install(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
+            }
             return result
         }
 
@@ -954,43 +990,54 @@ object ClintExtensions {
 
     private val addonDelegate = object : WebExtensionController.AddonManagerDelegate {
         override fun onInstalled(extension: WebExtension) {
-            if (isBuiltIn(extension)) return
-            val alreadyInstalled = extensions.any { it.id == extension.id }
-            register(extension)
-            if (!alreadyInstalled) {
-                toastOnce("installed:${extension.id}", R.string.ext_toast_installed, extension.metaData.name ?: extension.id)
+            guard("addon.onInstalled:${extension.id}") {
+                if (isBuiltIn(extension)) return@guard
+                val alreadyInstalled = extensions.any { it.id == extension.id }
+                register(extension)
+                if (!alreadyInstalled) {
+                    toastOnce("installed:${extension.id}", R.string.ext_toast_installed, extension.metaData.name ?: extension.id)
+                }
+                refresh()
             }
-            refresh()
         }
 
-        override fun onUninstalled(extension: WebExtension) {
+        override fun onUninstalled(extension: WebExtension) { guard("addon.onUninstalled:${extension.id}") {
             if (isBuiltIn(extension)) return
             forgetRemoved(extension.id)
             refresh()
+            }
         }
 
-        override fun onEnabled(extension: WebExtension) {
+        override fun onEnabled(extension: WebExtension) { guard("addon.onEnabled:${extension.id}") {
             if (!isBuiltIn(extension)) refresh()
+            }
         }
 
-        override fun onDisabled(extension: WebExtension) {
+        override fun onDisabled(extension: WebExtension) { guard("addon.onDisabled:${extension.id}") {
             if (!isBuiltIn(extension)) refresh()
+            }
         }
 
-        override fun onReady(extension: WebExtension) {
+        override fun onReady(extension: WebExtension) { guard("addon.onReady:${extension.id}") {
             if (!isBuiltIn(extension)) refresh()
+            }
         }
 
-        override fun onOptionalPermissionsChanged(extension: WebExtension) {
+        override fun onOptionalPermissionsChanged(extension: WebExtension) { guard("addon.onOptionalPermissionsChanged:${extension.id}") {
             if (!isBuiltIn(extension)) refresh()
+            }
         }
 
         override fun onInstallationFailed(extension: WebExtension?, installException: WebExtension.InstallException) {
-            reportFailure(installException, extension?.metaData?.name)
+            guard("addon.onInstallationFailed") { reportFailure(installException, extension?.metaData?.name) }
         }
     }
 
     private fun storeAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action, pageAction: Boolean) {
+        guard("storeAction:${extension.id}") { storeActionInner(extension, session, action, pageAction) }
+    }
+
+    private fun storeActionInner(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action, pageAction: Boolean) {
         if (pageAction) {
             if (extension.id in browserActionIds) return
         } else {
@@ -1038,13 +1085,15 @@ object ClintExtensions {
 
     private val tabDelegate = object : WebExtension.TabDelegate {
         override fun onNewTab(source: WebExtension, createDetails: WebExtension.CreateTabDetails): GeckoResult<GeckoSession>? {
-            val result = tabHost?.createTab(createDetails) ?: return null
+            val result = runCatching { tabHost?.createTab(createDetails) }
+                .onFailure { recordCallbackFailure("tab.onNewTab:${source.id}", it) }
+                .getOrNull() ?: return null
             if (createDetails.active != false && ExtensionPopupHost.popup?.fullScreen == false) ExtensionPopupHost.close()
             return result
         }
 
         override fun onOpenOptionsPage(source: WebExtension) {
-            showOptions(source)
+            guard("tab.onOpenOptionsPage:${source.id}") { showOptions(source) }
         }
     }
 

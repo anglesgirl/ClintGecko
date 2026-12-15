@@ -160,7 +160,10 @@ fun ExtensionsScreen(
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { AutoUpdateCard() }
-                    if (extensions.none { it.id == PinnedUblockConfig.ID }) {
+                    if (extensions.none { it.id == PinnedUblockConfig.ID } ||
+                        ClintExtensions.lastCrash.isNotBlank() ||
+                        ClintExtensions.adBlockerStatus.state == "failed"
+                    ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { AdBlockerStatusCard() }
                     }
                     if (extensions.isNotEmpty()) {
@@ -370,6 +373,26 @@ private fun AdBlockerStatusCard() {
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(status.atMs)),
                     color = colors.secondaryText,
                     fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            if (ClintExtensions.lastCrash.isNotBlank()) {
+                Text(
+                    "Last crash / guarded failure" +
+                        if (ClintExtensions.lastCrashAtMs > 0L) {
+                            " · " + java.text.DateFormat.getDateTimeInstance()
+                                .format(java.util.Date(ClintExtensions.lastCrashAtMs))
+                        } else "",
+                    color = colors.secondaryText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Text(
+                    ClintExtensions.lastCrash,
+                    color = colors.secondaryText,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }

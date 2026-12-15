@@ -235,7 +235,12 @@ object ClintGecko {
         }
         step("extensionsInit") { ClintExtensions.init(appContext, runtime) }
         step("installExtension") { installExtension() }
-        step("ensureBuiltInAdBlocker") { ensureBuiltInAdBlocker() }
+        step("ensureBuiltInAdBlocker") {
+            // Never touch extension installation during startup: defer until
+            // well after first frame so a bad install path cannot take the
+            // whole app down on open (test3 crash-on-open).
+            main.postDelayed({ runCatching { ensureBuiltInAdBlocker() } }, 4000L)
+        }
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
         io.execute {
             ignoreErrors { loadRuntime() }
@@ -308,19 +313,19 @@ object ClintGecko {
         if (isReady) return
         isReady = true
         val list = synchronized(waiters) { ArrayList(waiters).also { waiters.clear() } }
-        list.forEach { it() }
+        list.forEach { runCatching { it() }.onFailure { e -> Log.e(TAG, "ready waiter crashed", e) } }
     }
 
     private fun installExtension() {
         runtime.webExtensionController.ensureBuiltIn(EXT_URI, EXT_ID).accept(
-            { ext ->
+            { ext -> runCatching {
                 if (ext != null) {
                     extension = ext
                     ext.setMessageDelegate(backgroundDelegate, BG_APP)
                     synchronized(views) { views.values.toList() }.forEach { it.get()?.attachExtension(ext) }
                 }
                 markReady()
-            },
+            }.onFailure { Log.e(TAG, "installExtension callback crashed", it); markReady() } },
             { markReady() }
         )
     }
@@ -345,6 +350,20 @@ object ClintGecko {
     }
 
     private fun ensureBuiltInAdBlocker(attempt: Int = 0) {
+        runCatching { ensureBuiltInAdBlockerInner(attempt) }.onFailure { error ->
+            adBlockerInFlight = false
+            Log.e(TAG, "uBlock registration crashed synchronously", error)
+            runCatching {
+                ClintExtensions.recordCallbackFailure("ensureBuiltInAdBlocker", error)
+                ClintExtensions.setAdBlockerStatus(
+                    "failed",
+                    "uBlock registration threw synchronously — ${describeError(error)}"
+                )
+            }
+        }
+    }
+
+    private fun ensureBuiltInAdBlockerInner(attempt: Int = 0) {
         if (adBlockerInFlight) return
         adBlockerInFlight = true
         val generation = ++adBlockerGeneration
@@ -365,7 +384,7 @@ object ClintGecko {
             } else {
                 ClintExtensions.setAdBlockerStatus("failed", full)
             }
-            ClintExtensions.refresh()
+            runCatching { ClintExtensions.refresh() }
         }
 
         // Watchdog: a hung ensureBuiltIn (e.g. stuck behind a permission
@@ -378,7 +397,7 @@ object ClintGecko {
 
         fun verifyListed(extension: WebExtension) {
             controller.list().accept(
-                { list ->
+                { list -> runCatching {
                     if (generation != adBlockerGeneration) return@accept
                     val ids = list.orEmpty().map { it.id }
                     if (ADBLOCK_ID in ids) {
@@ -393,12 +412,17 @@ object ClintGecko {
                     } else {
                         fail("uBlock registration succeeded but controller.list() has no $ADBLOCK_ID (listed: $ids)")
                     }
-                },
+                }.onFailure { error -> fail("verifyListed callback crashed", error) } },
                 { error -> fail("controller.list() verification failed", error) }
             )
         }
 
         fun reportEnabled(extension: WebExtension) {
+            runCatching { reportEnabledInner(extension) }
+                .onFailure { error -> fail("reportEnabled crashed", error) }
+        }
+
+        fun reportEnabledInner(extension: WebExtension) {
             if (generation != adBlockerGeneration) return
             if (!extension.metaData.enabled) {
                 fail(
@@ -419,25 +443,36 @@ object ClintGecko {
         // not reinstall over the user's settings.
         fun installBundledXpi() {
             if (generation != adBlockerGeneration) return
-            val staged = runCatching {
-                val target = java.io.File(
-                    appContext.filesDir,
-                    "ublock-origin-${PinnedUblockConfig.VERSION}.xpi"
-                )
-                appContext.assets.open(ADBLOCK_XPI_ASSET).use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
+            // Stage the 4.6MB XPI off the main thread; install back on main.
+            io.execute {
+                val staged = runCatching {
+                    val target = java.io.File(
+                        appContext.filesDir,
+                        "ublock-origin-${PinnedUblockConfig.VERSION}.xpi"
+                    )
+                    appContext.assets.open(ADBLOCK_XPI_ASSET).use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    target
+                }.getOrElse { error ->
+                    main.post { fail("Could not stage bundled uBlock Origin XPI from assets", error) }
+                    return@execute
                 }
-                target
-            }.getOrElse { error ->
-                fail("Could not stage bundled uBlock Origin XPI from assets", error)
-                return
+                main.post {
+                    if (generation != adBlockerGeneration) return@post
+                    installStagedXpi(staged)
+                }
             }
+        }
+
+        fun installStagedXpi(staged: java.io.File) {
+            if (generation != adBlockerGeneration) return
             runCatching {
                 controller.install(
                     android.net.Uri.fromFile(staged).toString(),
                     WebExtensionController.INSTALLATION_METHOD_MANAGER
                 ).accept(
-                    { ext ->
+                    { ext -> runCatching {
                         if (generation != adBlockerGeneration) return@accept
                         if (ext == null || ext.id != ADBLOCK_ID ||
                             ext.metaData.version != PinnedUblockConfig.VERSION
@@ -457,7 +492,7 @@ object ClintGecko {
                                 { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
                             )
                         }
-                    },
+                    }.onFailure { error -> fail("install callback crashed", error) } },
                     { error -> fail("install(bundled uBlock Origin XPI) failed", error) }
                 )
             }.onFailure { error -> fail("install(bundled uBlock Origin XPI) threw synchronously", error) }
@@ -465,7 +500,7 @@ object ClintGecko {
 
         runCatching {
             controller.list().accept(
-                { list ->
+                { list -> runCatching {
                     if (generation != adBlockerGeneration) return@accept
                     val existing = list.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
                     when {
@@ -478,7 +513,7 @@ object ClintGecko {
                             { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
                         )
                     }
-                },
+                }.onFailure { error -> fail("list-before-install callback crashed", error) } },
                 { error -> fail("controller.list() before uBlock install failed", error) }
             )
         }.onFailure { error -> fail("uBlock registration threw synchronously", error) }
@@ -603,7 +638,7 @@ object ClintGecko {
                 if (now - lastExtensionRespawnAt > EXTENSION_STABLE_MS) foregroundRespawns = 0
                 foregroundRespawns++
             }
-            scheduleExtensionRespawn()
+            runCatching { scheduleExtensionRespawn() }
         }
     }
 
@@ -624,7 +659,7 @@ object ClintGecko {
         if (!extensionSpawningDisabled || startedActivities == 0 || runtimeRef == null) return
         extensionSpawningDisabled = false
         lastExtensionRespawnAt = SystemClock.elapsedRealtime()
-        runtime.webExtensionController.enableExtensionProcessSpawning()
+        runCatching { runtime.webExtensionController.enableExtensionProcessSpawning() }
     }
 
     fun clearForeground(view: ClintWebView) {
