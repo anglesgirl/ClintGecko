@@ -457,6 +457,7 @@ object ClintExtensions {
         if (unsignedRestored || !::appContext.isInitialized) return
         unsignedRestored = true
         UnsignedExtensionStore.restorable(appContext).forEach { (id, file) ->
+            if (id == ClintGecko.ADBLOCK_ID) return@forEach
             ClintGecko.installUnsignedAsync(file.absolutePath) { res ->
                 val newId = UnsignedExtensionStore.installedId(res)
                 if (newId != null && newId != id) UnsignedExtensionStore.remember(appContext, newId, file)

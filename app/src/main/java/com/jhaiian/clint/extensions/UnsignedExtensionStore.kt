@@ -115,6 +115,15 @@ internal object UnsignedExtensionStore {
         prefs.edit().remove(id).apply()
     }
 
+    fun stored(context: Context, id: String): File? {
+        val prefs = prefs(context)
+        val name = prefs.getString(id, null) ?: return null
+        val file = File(dir(context), name)
+        if (file.isFile) return file
+        prefs.edit().remove(id).apply()
+        return null
+    }
+
     fun restorable(context: Context): List<Pair<String, File>> {
         val dir = dir(context)
         val prefs = prefs(context)

@@ -66,14 +66,14 @@ object ClintGecko {
     private const val TAG = "ClintGecko"
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
-    private const val ADBLOCK_ID = "clint-ublock@anglesya.win"
-    private const val ADBLOCK_VERSION = "1.77.4.1"
-    private const val ADBLOCK_XPI_SHA256 = "cda5f16f94646b85c7b114e7b9f52733c7876c5f2ccb775b5c86f85bf982ef57"
+    internal const val ADBLOCK_ID = "clint-ublock@anglesya.win"
+    private const val ADBLOCK_VERSION = "1.77.4.2"
+    private const val ADBLOCK_XPI_SHA256 = "0fe447fbfb52524301294168f2f63854388430ebd12956333e73c6cc498b5328"
     private const val MAX_ADBLOCK_XPI_BYTES = 64L * 1024L * 1024L
     private val ADBLOCK_XPI_URLS = listOf(
-        "https://gh-proxy.com/https://raw.githubusercontent.com/anglesgirl/ClintGecko/489ada421dc75704f97c08e6dce3ce76dcd4a226/extension-mirror/clint-ublock-1.77.4.1.xpi",
-        "https://ghfast.top/https://raw.githubusercontent.com/anglesgirl/ClintGecko/489ada421dc75704f97c08e6dce3ce76dcd4a226/extension-mirror/clint-ublock-1.77.4.1.xpi",
-        "https://raw.githubusercontent.com/anglesgirl/ClintGecko/489ada421dc75704f97c08e6dce3ce76dcd4a226/extension-mirror/clint-ublock-1.77.4.1.xpi"
+        "https://gh-proxy.com/https://raw.githubusercontent.com/anglesgirl/ClintGecko/576441abe7538532ee378057cff24bb09b02d71a/extension-mirror/clint-ublock-1.77.4.2.xpi",
+        "https://ghfast.top/https://raw.githubusercontent.com/anglesgirl/ClintGecko/576441abe7538532ee378057cff24bb09b02d71a/extension-mirror/clint-ublock-1.77.4.2.xpi",
+        "https://raw.githubusercontent.com/anglesgirl/ClintGecko/576441abe7538532ee378057cff24bb09b02d71a/extension-mirror/clint-ublock-1.77.4.2.xpi"
     )
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
@@ -334,7 +334,7 @@ object ClintGecko {
             { installed ->
                 val current = installed.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
                 when {
-                    current == null -> fetchRemoteAdBlocker(0)
+                    current == null -> restoreOrFetchRemoteAdBlocker()
                     !current.isBuiltIn -> {
                         remoteAdBlockerInstallInFlight.set(false)
                         ClintExtensions.refresh()
@@ -343,17 +343,31 @@ object ClintGecko {
                     else -> runtime.webExtensionController.uninstall(current).accept(
                         {
                             Log.i(TAG, "Removed previous bundled uBlock Origin before remote installation")
-                            fetchRemoteAdBlocker(0)
+                            restoreOrFetchRemoteAdBlocker()
                         },
                         { error ->
                             Log.w(TAG, "Could not remove previous bundled uBlock Origin; trying remote replacement", error)
-                            fetchRemoteAdBlocker(0)
+                            restoreOrFetchRemoteAdBlocker()
                         }
                     )
                 }
             },
             { error -> failRemoteAdBlocker("could not inspect installed extensions", error) }
         )
+    }
+
+    private fun restoreOrFetchRemoteAdBlocker() {
+        val stored = UnsignedExtensionStore.stored(appContext, ADBLOCK_ID)
+        if (stored != null) {
+            if (verifyRemoteAdBlocker(stored)) {
+                Log.i(TAG, "Restoring verified modified uBlock Origin from app storage")
+                installRemoteAdBlocker(stored)
+                return
+            }
+            Log.w(TAG, "Stored uBlock Origin package failed pinned verification; downloading a fresh copy")
+            UnsignedExtensionStore.forget(appContext, ADBLOCK_ID)
+        }
+        fetchRemoteAdBlocker(0)
     }
 
     private fun fetchRemoteAdBlocker(sourceIndex: Int) {
@@ -397,23 +411,7 @@ object ClintGecko {
                             return@execute
                         }
                         main.post {
-                            installUnsignedAsync(staged.absolutePath) { result ->
-                                val installedId = UnsignedExtensionStore.installedId(result)
-                                if (installedId != ADBLOCK_ID) {
-                                    if (result != null) staged.delete()
-                                    val reason = result?.optString("error")?.takeIf { it.isNotBlank() }
-                                        ?: "extension ID did not match $ADBLOCK_ID"
-                                    failRemoteAdBlocker("unsigned install failed: $reason")
-                                } else {
-                                    runCatching {
-                                        ClintExtensions.rememberAutomaticUnsignedInstall(ADBLOCK_ID, staged)
-                                    }.onFailure { error ->
-                                        Log.e(TAG, "Installed modified uBlock Origin but could not persist its restore state", error)
-                                    }
-                                    remoteAdBlockerInstallInFlight.set(false)
-                                    Log.i(TAG, "Installed modified uBlock Origin $ADBLOCK_VERSION using the XPI mirror")
-                                }
-                            }
+                            installRemoteAdBlocker(staged)
                         }
                     }
                 }.isSuccess
@@ -428,6 +426,27 @@ object ClintGecko {
                 fetchRemoteAdBlocker(sourceIndex + 1)
             }
         )
+    }
+
+    private fun installRemoteAdBlocker(staged: File) {
+        installUnsignedAsync(staged.absolutePath) { result ->
+            val installedId = UnsignedExtensionStore.installedId(result)
+            if (installedId != ADBLOCK_ID) {
+                val previouslyStored = UnsignedExtensionStore.stored(appContext, ADBLOCK_ID)?.absolutePath == staged.absolutePath
+                if (!previouslyStored) staged.delete()
+                val reason = result?.optString("error")?.takeIf { it.isNotBlank() }
+                    ?: "extension ID did not match $ADBLOCK_ID"
+                failRemoteAdBlocker("temporary unsigned install failed: $reason")
+            } else {
+                runCatching {
+                    ClintExtensions.rememberAutomaticUnsignedInstall(ADBLOCK_ID, staged)
+                }.onFailure { error ->
+                    Log.e(TAG, "Installed modified uBlock Origin but could not persist its restore state", error)
+                }
+                remoteAdBlockerInstallInFlight.set(false)
+                Log.i(TAG, "Installed modified uBlock Origin $ADBLOCK_VERSION using the XPI mirror or saved copy")
+            }
+        }
     }
 
     private fun verifyRemoteAdBlocker(file: File): Boolean = runCatching {
