@@ -351,7 +351,7 @@ object ClintGecko {
                 }
             },
             { error ->
-                val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+                val detail = error?.message?.takeIf { it.isNotBlank() } ?: error?.javaClass?.simpleName ?: "Unknown error"
                 Log.e(TAG, "Failed to install built-in ad blocker", error)
                 ClintExtensions.updateBuiltInAdBlockerStatus(BuiltInAdBlockerState.FAILED, error = detail)
             }

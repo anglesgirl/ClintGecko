@@ -346,7 +346,7 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
         setContent {
             ClintComposeTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MainScreen(activity = this, state = uiState)
+                    MainScreen(activity = this@MainActivity, state = uiState)
                     overlayContent?.invoke()
                     ExtensionHost()
                     ClintSnackbarHost(hostState = snackbarHostState)
