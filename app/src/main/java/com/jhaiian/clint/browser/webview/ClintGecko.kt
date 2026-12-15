@@ -417,11 +417,6 @@ object ClintGecko {
             )
         }
 
-        fun reportEnabled(extension: WebExtension) {
-            runCatching { reportEnabledInner(extension) }
-                .onFailure { error -> fail("reportEnabled crashed", error) }
-        }
-
         fun reportEnabledInner(extension: WebExtension) {
             if (generation != adBlockerGeneration) return
             if (!extension.metaData.enabled) {
@@ -434,6 +429,11 @@ object ClintGecko {
             verifyListed(extension)
         }
 
+        fun reportEnabled(extension: WebExtension) {
+            runCatching { reportEnabledInner(extension) }
+                .onFailure { error -> fail("reportEnabled crashed", error) }
+        }
+
         // GeckoView built-in registration rejects extensions whose manifest
         // carries "default_locale" (Mozilla bug 1764929: ensureBuiltIn fails
         // with "Error: Extension is invalid"; confirmed on device with
@@ -441,30 +441,6 @@ object ClintGecko {
         // install the official signed XPI through the normal install path
         // instead, where default_locale is legal. List first so restarts do
         // not reinstall over the user's settings.
-        fun installBundledXpi() {
-            if (generation != adBlockerGeneration) return
-            // Stage the 4.6MB XPI off the main thread; install back on main.
-            io.execute {
-                val staged = runCatching {
-                    val target = java.io.File(
-                        appContext.filesDir,
-                        "ublock-origin-${PinnedUblockConfig.VERSION}.xpi"
-                    )
-                    appContext.assets.open(ADBLOCK_XPI_ASSET).use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    target
-                }.getOrElse { error ->
-                    main.post { fail("Could not stage bundled uBlock Origin XPI from assets", error) }
-                    return@execute
-                }
-                main.post {
-                    if (generation != adBlockerGeneration) return@post
-                    installStagedXpi(staged)
-                }
-            }
-        }
-
         fun installStagedXpi(staged: java.io.File) {
             if (generation != adBlockerGeneration) return
             runCatching {
@@ -496,6 +472,31 @@ object ClintGecko {
                     { error -> fail("install(bundled uBlock Origin XPI) failed", error) }
                 )
             }.onFailure { error -> fail("install(bundled uBlock Origin XPI) threw synchronously", error) }
+        }
+
+
+        fun installBundledXpi() {
+            if (generation != adBlockerGeneration) return
+            // Stage the 4.6MB XPI off the main thread; install back on main.
+            io.execute {
+                val staged = runCatching {
+                    val target = java.io.File(
+                        appContext.filesDir,
+                        "ublock-origin-${PinnedUblockConfig.VERSION}.xpi"
+                    )
+                    appContext.assets.open(ADBLOCK_XPI_ASSET).use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    target
+                }.getOrElse { error ->
+                    main.post { fail("Could not stage bundled uBlock Origin XPI from assets", error) }
+                    return@execute
+                }
+                main.post {
+                    if (generation != adBlockerGeneration) return@post
+                    installStagedXpi(staged)
+                }
+            }
         }
 
         runCatching {
