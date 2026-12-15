@@ -449,24 +449,62 @@ onBroadcast(msg => {
 
 µb.loadSelectedFilterLists = async function() {
     const bin = await vAPI.storage.get('selectedFilterLists');
-    const recoveryBin = await vAPI.storage.get('clintDefaultFilterListsRecoveryV1');
-    const recoveryDone = recoveryBin instanceof Object && recoveryBin.clintDefaultFilterListsRecoveryV1 === true;
+    const recoveryBin = await vAPI.storage.get('clintDefaultFilterListsRecoveryV2');
+    const recoveryDone = recoveryBin instanceof Object && recoveryBin.clintDefaultFilterListsRecoveryV2 === true;
+    const defaultFilterListKeys = [ 'easylist', 'adguard-mobile', 'CHN-0' ];
     if ( bin instanceof Object && Array.isArray(bin.selectedFilterLists) ) {
         this.selectedFilterLists = bin.selectedFilterLists;
-        if ( this.selectedFilterLists.length !== 0 ) {
+        const hasOtherFilterList = this.selectedFilterLists.some(key =>
+            key !== this.userFiltersPath &&
+            defaultFilterListKeys.includes(key) === false
+        );
+        const selectedDefaultFilterListCount = defaultFilterListKeys.filter(key =>
+            this.selectedFilterLists.includes(key)
+        ).length;
+        const hasAllDefaultFilterLists = defaultFilterListKeys.every(key =>
+            this.selectedFilterLists.includes(key)
+        );
+        if (
+            recoveryDone ||
+            hasAllDefaultFilterLists ||
+            selectedDefaultFilterListCount === 0 && hasOtherFilterList
+        ) {
             if ( recoveryDone === false ) {
-                await vAPI.storage.set({ clintDefaultFilterListsRecoveryV1: true });
+                await vAPI.storage.set({ clintDefaultFilterListsRecoveryV2: true });
             }
             return;
         }
-        if ( recoveryDone ) { return; }
+        if ( selectedDefaultFilterListCount !== 0 ) {
+            const lists = await io.metadata();
+            const missingDefaultFilterLists = defaultFilterListKeys.filter(key =>
+                Object.hasOwn(lists, key) === false
+            );
+            if ( missingDefaultFilterLists.length !== 0 ) {
+                console.error('Unable to migrate Clint default filter lists:', missingDefaultFilterLists);
+                return;
+            }
+            const migratedSelection = this.selectedFilterLists.concat(
+                defaultFilterListKeys.filter(key => this.selectedFilterLists.includes(key) === false)
+            );
+            await this.saveSelectedFilterLists(migratedSelection);
+            await vAPI.storage.set({ clintDefaultFilterListsRecoveryV2: true });
+            return;
+        }
     }
 
     // https://github.com/gorhill/uBlock/issues/747
     //   Select default filter lists if first-time launch.
     const lists = await io.metadata();
-    await this.saveSelectedFilterLists(this.autoSelectRegionalFilterLists(lists));
-    await vAPI.storage.set({ clintDefaultFilterListsRecoveryV1: true });
+    const selectedListKeys = this.autoSelectRegionalFilterLists(lists);
+    const missingDefaultFilterLists = defaultFilterListKeys.filter(key =>
+        selectedListKeys.includes(key) === false
+    );
+    if ( missingDefaultFilterLists.length !== 0 ) {
+        console.error('Unable to initialize Clint default filter lists:', missingDefaultFilterLists);
+        return;
+    }
+    await this.saveSelectedFilterLists(selectedListKeys);
+    await vAPI.storage.set({ clintDefaultFilterListsRecoveryV2: true });
 };
 
 µb.saveSelectedFilterLists = function(newKeys, append = false) {

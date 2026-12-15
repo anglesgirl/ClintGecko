@@ -9,18 +9,19 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = ROOT.parent
 SOURCE = ROOT / "source" / "ublock-origin-1.77.4.2"
-OUTPUT = ROOT / "clint-ublock-1.77.4.3.xpi"
-FALLBACK_COPY = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-ublock" / "clint-ublock-1.77.4.3.xpi"
+OUTPUT = ROOT / "clint-ublock-1.77.4.5.xpi"
+FALLBACK_COPY = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-ublock" / "clint-ublock-1.77.4.5.xpi"
 DEFAULT_CONFIG = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-default-config.json"
 EXPECTED_ID = "clint-ublock@anglesya.win"
-EXPECTED_VERSION = "1.77.4.3"
-EXPECTED_SHA256 = "03698a70080ab16ef5c7487676f7ea946d51b3f4ef2a948569558e21ecd194ca"
+EXPECTED_VERSION = "1.77.4.5"
+EXPECTED_SHA256 = "eb04ee6a8983b3266b89f945cc4277b8738cdc06d024f4b5b237c2babd0eb669"
 EXPECTED_FILTERS = ["easylist", "adguard-mobile", "CHN-0"]
 EXPECTED_SETTINGS = {
     "app_theme": "system",
@@ -116,6 +117,16 @@ def verify_source() -> None:
     for key in EXPECTED_FILTERS:
         if key not in assets or assets[key].get("off") is True:
             raise SystemExit(f"Required default filter list is missing or disabled: {key}")
+        urls = assets[key].get("contentURL", [])
+        if isinstance(urls, str):
+            urls = [urls]
+        local_files = [
+            SOURCE / url
+            for url in urls
+            if not url.startswith(("http://", "https://"))
+        ]
+        if not any(path.is_file() and path.stat().st_size > 0 for path in local_files):
+            raise SystemExit(f"Required default filter list has no nonempty packaged local fallback: {key}")
 
     selected = (SOURCE / "js" / "storage.js").read_text(encoding="utf-8")
     match = re.search(
@@ -124,6 +135,165 @@ def verify_source() -> None:
     )
     if match is None or list(match.groups()) != EXPECTED_FILTERS:
         raise SystemExit("First-run selection must contain exactly the three pinned default filter lists")
+
+
+def verify_startup_state_behavior() -> None:
+    storage_js = (SOURCE / "js" / "storage.js").read_text(encoding="utf-8")
+    loader_match = re.search(
+        r"µb\.loadSelectedFilterLists\s*=\s*async function\(\)\s*\{.*?\n\};",
+        storage_js,
+        re.DOTALL,
+    )
+    selector_match = re.search(
+        r"µb\.autoSelectRegionalFilterLists\s*=\s*function\(lists\)\s*\{.*?\n\};",
+        storage_js,
+        re.DOTALL,
+    )
+    if loader_match is None or selector_match is None:
+        raise SystemExit("Could not locate the real filter-list startup functions for behavior checks")
+
+    start_js = (SOURCE / "js" / "start.js").read_text(encoding="utf-8")
+    selection_pos = start_js.find("µb.loadSelectedFilterLists()")
+    engine_load_pos = start_js.find("await µb.loadFilterLists()")
+    if selection_pos < 0 or engine_load_pos < 0 or selection_pos > engine_load_pos:
+        raise SystemExit("Filter-list selection must finish before the startup engine load")
+
+    gecko_source = (PROJECT_ROOT / "app" / "src" / "main" / "java" / "com" / "jhaiian" / "clint" / "browser" / "webview" / "ClintGecko.kt").read_text(encoding="utf-8")
+    runtime_create_pos = gecko_source.find("runtimeRef = GeckoRuntime.create")
+    preserve_state_pos = gecko_source.find("preserveTemporaryAddonState()", runtime_create_pos)
+    extension_install_pos = gecko_source.find("installExtension()", preserve_state_pos)
+    if min(runtime_create_pos, preserve_state_pos, extension_install_pos) < 0 or not (
+        runtime_create_pos < preserve_state_pos < extension_install_pos
+    ):
+        raise SystemExit("Temporary add-on storage preferences must be set before extension installation")
+    for pref in (
+        "extensions.webextensions.keepStorageOnUninstall",
+        "extensions.webextensions.keepUuidOnUninstall",
+    ):
+        if f'"{pref}"' not in gecko_source:
+            raise SystemExit(f"Missing Gecko temporary add-on persistence preference: {pref}")
+    if "GeckoPreferenceController.setGeckoPref(pref, true," not in gecko_source:
+        raise SystemExit("Temporary add-on persistence preferences must be enabled")
+
+    script = r"""
+const assert = require('node:assert/strict');
+const selectorSource = __SELECTOR_SOURCE__;
+const loaderSource = __LOADER_SOURCE__;
+const defaultKeys = ['easylist', 'adguard-mobile', 'CHN-0'];
+const userFiltersPath = 'assets/clint-filters/my-filters.txt';
+const fullMetadata = Object.fromEntries(defaultKeys.map(key => [key, {}]));
+
+async function runCase(selection, metadata = fullMetadata, recoveryDone = false) {
+    const state = { clintDefaultFilterListsRecoveryV1: true };
+    if (selection !== undefined) { state.selectedFilterLists = selection; }
+    if (recoveryDone) { state.clintDefaultFilterListsRecoveryV2 = true; }
+    let saveCount = 0;
+    const µb = {
+        userFiltersPath,
+        selectedFilterLists: [],
+        saveSelectedFilterLists: async function(keys) {
+            this.selectedFilterLists = keys.slice();
+            state.selectedFilterLists = keys.slice();
+            saveCount += 1;
+        },
+    };
+    const vAPI = {
+        storage: {
+            get: async key => Object.hasOwn(state, key) ? { [key]: state[key] } : {},
+            set: async values => Object.assign(state, values),
+        },
+    };
+    const io = { metadata: async () => metadata };
+    eval(selectorSource);
+    eval(loaderSource);
+    const previousError = console.error;
+    console.error = () => {};
+    try {
+        await µb.loadSelectedFilterLists();
+    } finally {
+        console.error = previousError;
+    }
+    return {
+        selected: µb.selectedFilterLists,
+        stored: state.selectedFilterLists,
+        saveCount,
+        recoveryDone: state.clintDefaultFilterListsRecoveryV2 === true,
+    };
+}
+
+(async () => {
+    const defaults = [userFiltersPath, ...defaultKeys];
+    for (const staleSelection of [undefined, [], [userFiltersPath], [userFiltersPath, 'easylist']]) {
+        const result = await runCase(staleSelection);
+        assert.deepEqual(result.selected, defaults);
+        assert.deepEqual(result.stored, defaults);
+        assert.equal(result.saveCount, 1);
+        assert.equal(result.recoveryDone, true);
+    }
+
+    for (const userSelection of [[userFiltersPath, 'custom-list'], ['custom-list']]) {
+        const result = await runCase(userSelection);
+        assert.deepEqual(result.selected, userSelection);
+        assert.equal(result.saveCount, 0);
+        assert.equal(result.recoveryDone, true);
+    }
+
+    const partialSelection = [userFiltersPath, 'custom-list', 'easylist'];
+    const migratedPartialSelection = await runCase(partialSelection);
+    assert.deepEqual(migratedPartialSelection.selected, [
+        ...partialSelection, 'adguard-mobile', 'CHN-0',
+    ]);
+    assert.equal(migratedPartialSelection.saveCount, 1);
+    assert.equal(migratedPartialSelection.recoveryDone, true);
+
+    const fullSelection = await runCase(defaults);
+    assert.deepEqual(fullSelection.selected, defaults);
+    assert.equal(fullSelection.saveCount, 0);
+    assert.equal(fullSelection.recoveryDone, true);
+
+    const userChangedSelection = await runCase(['easylist'], fullMetadata, true);
+    assert.deepEqual(userChangedSelection.selected, ['easylist']);
+    assert.equal(userChangedSelection.saveCount, 0);
+
+    const userDisabledAll = await runCase([], fullMetadata, true);
+    assert.deepEqual(userDisabledAll.selected, []);
+    assert.equal(userDisabledAll.saveCount, 0);
+
+    const lostSelectionKey = await runCase(undefined, fullMetadata, true);
+    assert.deepEqual(lostSelectionKey.selected, defaults);
+    assert.equal(lostSelectionKey.saveCount, 1);
+
+    const incompleteMetadata = { easylist: {}, 'adguard-mobile': {} };
+    const unavailable = await runCase([userFiltersPath], incompleteMetadata);
+    assert.deepEqual(unavailable.selected, [userFiltersPath]);
+    assert.equal(unavailable.saveCount, 0);
+    assert.equal(unavailable.recoveryDone, false);
+
+    const partialUnavailable = await runCase([userFiltersPath, 'easylist'], incompleteMetadata);
+    assert.deepEqual(partialUnavailable.selected, [userFiltersPath, 'easylist']);
+    assert.equal(partialUnavailable.saveCount, 0);
+    assert.equal(partialUnavailable.recoveryDone, false);
+})().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
+"""
+    script = script.replace("__SELECTOR_SOURCE__", json.dumps(selector_match.group(0)))
+    script = script.replace("__LOADER_SOURCE__", json.dumps(loader_match.group(0)))
+    result = subprocess.run(
+        ["node", "-e", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            "uBlock startup-state behavior test failed:\n"
+            + result.stdout
+            + result.stderr
+        )
+    print("Verified uBlock startup migration and user-choice preservation against Gecko storage states")
 
 
 def build_temporary_xpi(temporary: Path) -> None:
@@ -164,6 +334,7 @@ def main() -> None:
 
     verify_default_config()
     verify_source()
+    verify_startup_state_behavior()
     temporary = OUTPUT.with_suffix(OUTPUT.suffix + ".tmp")
     try:
         build_temporary_xpi(temporary)
