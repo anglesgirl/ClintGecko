@@ -158,7 +158,7 @@ androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(
             prepareBundledUblockAssets,
-            Sync::destinationDirectory
+            { task -> task.destinationDirectory }
         )
     }
 }
