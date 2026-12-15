@@ -465,6 +465,13 @@ object ClintExtensions {
         }
     }
 
+    fun rememberAutomaticUnsignedInstall(id: String, file: File) {
+        if (!::appContext.isInitialized || id.isBlank()) return
+        UnsignedExtensionStore.remember(appContext, id, file)
+        ProfileExtensions.set(appContext, activeProfileId(), id, true, liveEnabledIds())
+        refresh()
+    }
+
     private fun forgetRemoved(id: String) {
         defaultActions.remove(id)
         browserActionIds.remove(id)

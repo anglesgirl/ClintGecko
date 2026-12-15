@@ -5,6 +5,7 @@ import android.net.Uri
 import com.jhaiian.clint.downloads.ClintDownloadManager
 import com.jhaiian.clint.util.ignoreErrors
 import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipFile
 import okhttp3.Request
 import org.json.JSONObject
@@ -57,6 +58,31 @@ internal object UnsignedExtensionStore {
             }
             true
         }.getOrDefault(false)
+        return validateStaged(target, copied)
+    }
+
+    fun stage(context: Context, source: InputStream): File? {
+        val target = File(dir(context), "${java.util.UUID.randomUUID()}.xpi")
+        val copied = runCatching {
+            source.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > MAX_BYTES) throw IllegalStateException("Extension package exceeds size limit")
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            true
+        }.getOrDefault(false)
+        return validateStaged(target, copied)
+    }
+
+    private fun validateStaged(target: File, copied: Boolean): File? {
         val valid = copied && runCatching {
             ZipFile(target).use { it.getEntry("manifest.json") != null }
         }.getOrDefault(false)
