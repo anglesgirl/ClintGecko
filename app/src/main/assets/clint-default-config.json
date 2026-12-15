@@ -1,0 +1,50 @@
+{
+  "format": "clint-default-config",
+  "schemaVersion": 1,
+  "settings": {
+    "app_theme": "system",
+    "accent_color": "material_you",
+    "surface_intensity": "soft_tint",
+    "app_language": "system",
+    "address_bar_position": "top",
+    "menu_style": "popup",
+    "scroll_hide_mode": "off",
+    "scroll_hide_mode_top": "off",
+    "search_engine": "duckduckgo",
+    "custom_search_engine_name": "",
+    "custom_search_engine_url": "",
+    "https_only": true,
+    "do_not_track": true,
+    "etp_level": "standard",
+    "cookie_policy": "isolate",
+    "fingerprinting_protection": true,
+    "strip_tracking_params": true,
+    "global_privacy_control": true,
+    "webrtc_protection": true,
+    "secure_dns_mode": "increased",
+    "clear_on_exit": false,
+    "screenshot_blocking": false
+  },
+  "websiteBlocker": {
+    "enabled": false,
+    "categories": [
+      { "id": "gambling", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling-onlydomains.txt", "enabled": false },
+      { "id": "malware", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt", "enabled": false },
+      { "id": "piracy", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt", "enabled": false },
+      { "id": "porn", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt", "enabled": false },
+      { "id": "scam", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt", "enabled": false },
+      { "id": "social", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt", "enabled": false }
+    ],
+    "additionalWebsites": [],
+    "compiledRules": null
+  },
+  "extensions": [
+    {
+      "id": "clint-ublock@anglesya.win",
+      "version": "1.77.4.3",
+      "sha256": "03698a70080ab16ef5c7487676f7ea946d51b3f4ef2a948569558e21ecd194ca",
+      "defaultFilterLists": ["easylist", "adguard-mobile", "CHN-0"]
+    }
+  ],
+  "containsPersonalData": false
+}

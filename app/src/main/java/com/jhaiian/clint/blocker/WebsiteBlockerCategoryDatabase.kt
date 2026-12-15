@@ -9,6 +9,7 @@ import android.database.DatabaseUtils
 import androidx.preference.PreferenceManager
 import com.jhaiian.clint.blocker.engine.WebsiteBlockerEngine
 import com.jhaiian.clint.blocker.engine.WebsiteBlockerPaths
+import com.jhaiian.clint.config.ProjectDefaultConfig
 import com.jhaiian.clint.util.set
 
 class WebsiteBlockerCategoryDatabase(context: Context) :
@@ -32,7 +33,7 @@ class WebsiteBlockerCategoryDatabase(context: Context) :
             )
             """.trimIndent()
         )
-        WebsiteBlockerDefaults.CATEGORIES.forEach { category ->
+        ProjectDefaultConfig.read(appContext).websiteBlockerCategories.forEach { category ->
             db.insert(TABLE, null, category.toContentValues())
         }
     }

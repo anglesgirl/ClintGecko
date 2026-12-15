@@ -24,17 +24,16 @@
       <span class="engine-badge">GeckoView</span>
     </header>
 
-    <form id="search-form" class="search-container" autocomplete="off">
-      <label class="sr-only" for="search-input">输入搜索内容或网址</label>
+    <div class="search-container">
+      <label class="sr-only" for="search-input">输入搜索内容</label>
       <input id="search-input" class="search-box" type="search" maxlength="256"
-             placeholder="搜索网页或输入网址…" autocomplete="off" autocapitalize="off"
+             placeholder="输入番号或搜索关键词…" autocomplete="off" autocapitalize="off"
              spellcheck="false">
       <div class="search-actions">
-        <button class="search-button" type="submit">普通搜索</button>
-        <button id="unified-search" class="search-button secondary" type="button">综合搜索</button>
+        <button id="unified-search" class="search-button" type="button">综合搜索</button>
       </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
-    </form>
+    </div>
 
     <details id="search-source-picker" class="source-picker" open>
       <summary>

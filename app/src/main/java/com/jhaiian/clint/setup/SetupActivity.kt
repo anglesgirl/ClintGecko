@@ -44,6 +44,7 @@ import com.jhaiian.clint.browser.customSearchEngineFor
 import com.jhaiian.clint.browser.searchEngineFor
 import com.jhaiian.clint.browser.toolbar.ToolbarPrefs
 import com.jhaiian.clint.util.ignoreErrors
+import com.jhaiian.clint.config.ProjectDefaultConfig
 
 class SetupActivity : ClintActivity(), OverlayHostActivity {
 
@@ -70,6 +71,7 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        ProjectDefaultConfig.initializeIfNeeded(this)
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         if (prefs.getBoolean("setup_complete", false)) { startMainActivity(animated = false); return }
         SecureDns.initializeDefaults(this)

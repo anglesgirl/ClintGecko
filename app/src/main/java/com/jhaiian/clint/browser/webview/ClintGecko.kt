@@ -51,6 +51,7 @@ import com.jhaiian.clint.browser.home.CLINT_HOME_URL
 import com.jhaiian.clint.crash.GeckoCrashService
 import com.jhaiian.clint.customtheme.resolveThemeChrome
 import com.jhaiian.clint.extensions.ClintExtensions
+import com.jhaiian.clint.extensions.PinnedUblockConfig
 import com.jhaiian.clint.extensions.UnsignedExtensionStore
 import com.jhaiian.clint.privacy.PrivacyGuard
 import com.jhaiian.clint.privacy.PrivacyPrefs
@@ -66,9 +67,9 @@ object ClintGecko {
     private const val TAG = "ClintGecko"
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
-    internal const val ADBLOCK_ID = "clint-ublock@anglesya.win"
-    private const val ADBLOCK_VERSION = "1.77.4.3"
-    private const val ADBLOCK_XPI_SHA256 = "03698a70080ab16ef5c7487676f7ea946d51b3f4ef2a948569558e21ecd194ca"
+    internal const val ADBLOCK_ID = PinnedUblockConfig.ID
+    private const val ADBLOCK_VERSION = PinnedUblockConfig.VERSION
+    private const val ADBLOCK_XPI_SHA256 = PinnedUblockConfig.SHA256
     private const val MAX_ADBLOCK_XPI_BYTES = 64L * 1024L * 1024L
     private val ADBLOCK_XPI_URLS = listOf(
         "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/refs/heads/test/javbrowser-home-extension/extension-mirror/clint-ublock-1.77.4.3.xpi"
