@@ -19,7 +19,7 @@ OUTPUT = ROOT / "clint-ublock-1.77.4.6.xpi"
 DEFAULT_CONFIG = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-default-config.json"
 EXPECTED_ID = "clint-ublock@anglesya.win"
 EXPECTED_VERSION = "1.77.4.6"
-EXPECTED_SHA256 = "aa2a94c0d0bcee82fc0b295d080e3d507874a8bf5a2aa8ffc686b86731f4a28b"
+EXPECTED_SHA256 = "bad47716775e1eaeb9fe81b6b70bc57f576db53b4caad1d23a2dc10bdd979e08"
 EXPECTED_FILTERS = ["easylist", "adguard-mobile", "CHN-0"]
 EXPECTED_SETTINGS = {
     "app_theme": "system",

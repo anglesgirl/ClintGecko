@@ -4,7 +4,7 @@ package com.jhaiian.clint.extensions
 internal object PinnedUblockConfig {
     const val ID = "clint-ublock@anglesya.win"
     const val VERSION = "1.77.4.6"
-    const val SHA256 = "aa2a94c0d0bcee82fc0b295d080e3d507874a8bf5a2aa8ffc686b86731f4a28b"
+    const val SHA256 = "bad47716775e1eaeb9fe81b6b70bc57f576db53b4caad1d23a2dc10bdd979e08"
 
     val DEFAULT_FILTER_LISTS = listOf("easylist", "adguard-mobile", "CHN-0")
 }
