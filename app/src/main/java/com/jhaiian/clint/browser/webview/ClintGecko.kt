@@ -805,9 +805,11 @@ object ClintGecko {
         val finalUrl = result.optString("url", rawUrl)
         val finalParsed = finalUrl.toHttpUrlOrNull()
         val finalHost = finalParsed?.host?.lowercase().orEmpty()
+        val rouHostAllowed = allowRouHostFamily &&
+            (finalHost == "rou.video" || finalHost.endsWith(".rou.video") ||
+                Regex("^rouv[a-z][0-9]+\\.xyz$").matches(finalHost))
         val finalAllowed = finalParsed != null &&
-            (finalHost == root || finalHost.endsWith(".$root") || (allowRouHostFamily &&
-                (finalHost == "rou.video" || finalHost.endsWith(".rou.video") || Regex("^rouv[a-z][0-9]+\\.xyz$").matches(finalHost))) &&
+            (finalHost == root || finalHost.endsWith(".$root") || rouHostAllowed) &&
             finalParsed.username.isEmpty() && finalParsed.password.isEmpty() &&
             ((finalParsed.scheme == "https" && finalParsed.port == 443) || (finalParsed.scheme == "http" && finalParsed.port == 80))
         if (!finalAllowed) throw IOException("Gecko fetch ended outside the trusted homepage source")
