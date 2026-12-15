@@ -4,6 +4,8 @@ import com.jhaiian.clint.browser.find.*
 import com.jhaiian.clint.browser.sheets.*
 import com.jhaiian.clint.browser.suggestions.*
 import com.jhaiian.clint.browser.webview.*
+import com.jhaiian.clint.browser.home.discovery.HomeDiscoveryActivity
+import com.jhaiian.clint.browser.home.search.HomeUnifiedSearchActivity
 import com.jhaiian.clint.browser.desktop.DesktopMode
 import com.jhaiian.clint.browser.desktop.SitePermissionDesktopChoices
 
@@ -108,6 +110,55 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
         const val ACTION_NEW_INCOGNITO_TAB = "com.jhaiian.clint.action.NEW_INCOGNITO_TAB"
         const val ACTION_SEARCH = "com.jhaiian.clint.action.SEARCH"
         const val ACTION_VOICE_SEARCH = "com.jhaiian.clint.action.VOICE_SEARCH"
+        private const val EXTRA_HOME_FEATURE_OPEN_URL = "clint.home.open_url"
+        private const val EXTRA_HOME_FEATURE_QUERY = "com.jhaiian.clint.browser.home.search.QUERY"
+        private const val EXTRA_HOME_FEATURE_TAB = "com.jhaiian.clint.browser.home.discovery.TAB"
+    }
+
+    internal fun openHomepageFeature(action: String, query: String?): Boolean {
+        val featureIntent = when (action) {
+            "unified_search" -> {
+                val cleanQuery = query?.trim()?.takeIf {
+                    it.isNotEmpty() && it.length <= 256 && it.none { char -> char.code < 0x20 || char.code == 0x7f }
+                } ?: return false
+                Intent(this, HomeUnifiedSearchActivity::class.java).putExtra(EXTRA_HOME_FEATURE_QUERY, cleanQuery)
+            }
+            "sales_rankings" -> {
+                if (query != null) return false
+                Intent(this, HomeDiscoveryActivity::class.java).putExtra(EXTRA_HOME_FEATURE_TAB, "sales")
+            }
+            "new_releases" -> {
+                if (query != null) return false
+                Intent(this, HomeDiscoveryActivity::class.java).putExtra(EXTRA_HOME_FEATURE_TAB, "new")
+            }
+            else -> return false
+        }
+        return runCatching {
+            homepageFeatureLauncher.launch(featureIntent)
+            true
+        }.getOrElse {
+            Toast.makeText(this, "无法打开此首页功能，请稍后重试。", Toast.LENGTH_SHORT).show()
+            false
+        }
+    }
+
+    private fun isSafeHomepageFeatureUrl(rawUrl: String): Boolean {
+        if (rawUrl.isBlank() || rawUrl.length > 8192 || rawUrl.any { it.code < 0x20 || it.code == 0x7f }) return false
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
+        return (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true)) &&
+            !uri.host.isNullOrBlank() && uri.userInfo == null
+    }
+
+    private fun navigateHomepageFeatureResult(rawUrl: String) {
+        val webView = tabManager.activeTab?.webView ?: return
+        val uri = Uri.parse(rawUrl)
+        val client = webView.webViewClient ?: run {
+            Toast.makeText(this, "当前标签页无法处理此链接。", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intercepted = runCatching { client.shouldOverrideUrlLoading(webView, uri, false) }
+            .getOrElse { true }
+        if (!intercepted) webView.loadUrl(rawUrl)
     }
 
     internal open val webAppShortcutId: String? get() = null
@@ -135,6 +186,19 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
 
     internal lateinit var prefs: SharedPreferences
     internal val tabManager = TabManager()
+
+    private val homepageFeatureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val url = result.data?.getStringExtra(EXTRA_HOME_FEATURE_OPEN_URL)
+            if (url != null && isSafeHomepageFeatureUrl(url)) {
+                navigateHomepageFeatureResult(url)
+            } else if (result.data?.hasExtra(EXTRA_HOME_FEATURE_OPEN_URL) == true) {
+                Toast.makeText(this, "目标链接无效。", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     internal var barAnimator: ValueAnimator? = null
     internal var hasWebBottomNav: Boolean = false
