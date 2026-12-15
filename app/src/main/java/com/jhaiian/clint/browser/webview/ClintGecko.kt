@@ -71,6 +71,7 @@ object ClintGecko {
     private const val ADBLOCK_VERSION = PinnedUblockConfig.VERSION
     private const val ADBLOCK_XPI_SHA256 = PinnedUblockConfig.SHA256
     private const val MAX_ADBLOCK_XPI_BYTES = 64L * 1024L * 1024L
+    private const val ADBLOCK_FALLBACK_ASSET = "clint-ublock/clint-ublock-1.77.4.3.xpi"
     private val ADBLOCK_XPI_URLS = listOf(
         "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/refs/heads/test/javbrowser-home-extension/extension-mirror/clint-ublock-1.77.4.3.xpi"
     )
@@ -371,7 +372,7 @@ object ClintGecko {
 
     private fun fetchRemoteAdBlocker(sourceIndex: Int) {
         if (sourceIndex >= ADBLOCK_XPI_URLS.size) {
-            failRemoteAdBlocker("all XPI download sources failed")
+            installBundledAdBlockerFallback()
             return
         }
         val url = ADBLOCK_XPI_URLS[sourceIndex]
@@ -425,6 +426,26 @@ object ClintGecko {
                 fetchRemoteAdBlocker(sourceIndex + 1)
             }
         )
+    }
+
+    private fun installBundledAdBlockerFallback() {
+        Log.w(TAG, "EdgeOne uBlock download failed; trying the APK-bundled verified XPI")
+        val queued = runCatching {
+            io.execute {
+                val staged = runCatching {
+                    appContext.assets.open(ADBLOCK_FALLBACK_ASSET).use {
+                        UnsignedExtensionStore.stage(appContext, it)
+                    }
+                }.getOrNull()
+                if (staged == null || !verifyRemoteAdBlocker(staged)) {
+                    staged?.delete()
+                    main.post { failRemoteAdBlocker("APK-bundled uBlock XPI failed pinned verification") }
+                    return@execute
+                }
+                main.post { installRemoteAdBlocker(staged) }
+            }
+        }.isSuccess
+        if (!queued) failRemoteAdBlocker("could not schedule APK-bundled uBlock fallback")
     }
 
     private fun installRemoteAdBlocker(staged: File) {

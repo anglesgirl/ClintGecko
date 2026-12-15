@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = ROOT.parent
 SOURCE = ROOT / "source" / "ublock-origin-1.77.4.2"
 OUTPUT = ROOT / "clint-ublock-1.77.4.3.xpi"
+FALLBACK_COPY = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-ublock" / "clint-ublock-1.77.4.3.xpi"
 DEFAULT_CONFIG = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-default-config.json"
 EXPECTED_ID = "clint-ublock@anglesya.win"
 EXPECTED_VERSION = "1.77.4.3"
@@ -172,9 +174,13 @@ def main() -> None:
         if args.check:
             if not OUTPUT.is_file() or sha256(OUTPUT) != EXPECTED_SHA256:
                 raise SystemExit("Checked-in XPI is missing or does not match its pinned SHA-256")
+            if not FALLBACK_COPY.is_file() or sha256(FALLBACK_COPY) != EXPECTED_SHA256:
+                raise SystemExit("APK-bundled XPI fallback is missing or does not match its pinned SHA-256")
             print(f"Verified privacy-clean defaults and pinned uBlock {EXPECTED_VERSION} ({EXPECTED_SHA256})")
         else:
             os.replace(temporary, OUTPUT)
+            FALLBACK_COPY.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(OUTPUT, FALLBACK_COPY)
             print(f"Built {OUTPUT} ({OUTPUT.stat().st_size} bytes; SHA-256 {generated_hash})")
     finally:
         temporary.unlink(missing_ok=True)

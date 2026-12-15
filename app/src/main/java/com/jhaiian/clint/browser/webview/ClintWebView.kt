@@ -948,7 +948,7 @@ class ClintWebView(
         override fun onPageStop(session: GeckoSession, success: Boolean) {
             if ((awaitingRealLoad && (currentUrl.isNullOrEmpty() || isClintHomeUrl(currentUrl))) || recoveryPending || !session.isOpen) return
             pageState.onFinished()
-            if (!isClintHomeUrl(currentUrl)) hideCover()
+            hideCover()
             webViewClient?.onPageFinished(this@ClintWebView, currentUrl.orEmpty())
         }
 
@@ -980,8 +980,8 @@ class ClintWebView(
         override fun onFirstContentfulPaint(session: GeckoSession) {
             if (!isClintHomeUrl(currentUrl)) {
                 pagePainted = true
-                hideCover()
             }
+            hideCover()
         }
 
         override fun onTitleChange(session: GeckoSession, title: String?) {
