@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jhaiian.clint.ui.listscreen.ConfirmDialogConfig
+import com.jhaiian.clint.browser.webview.SecureDns
 
 enum class SetupStep { WELCOME, RESTORE, LOOK, LAYOUT, SEARCH, PRIVACY, SECURITY, ADDONS, NOTIFICATIONS, DEFAULT_BROWSER, DONE }
 
@@ -44,7 +45,7 @@ class SetupUiState(
     var stripTrackingParams by mutableStateOf(true)
     var globalPrivacyControl by mutableStateOf(true)
     var webRtcProtection by mutableStateOf(true)
-    var secureDnsMode by mutableStateOf("off")
+    var secureDnsMode by mutableStateOf(SecureDns.DEFAULT_MODE)
     var clearOnExit by mutableStateOf(false)
     var screenshotBlocking by mutableStateOf(false)
 

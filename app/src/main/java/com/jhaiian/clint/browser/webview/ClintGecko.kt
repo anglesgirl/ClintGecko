@@ -356,11 +356,11 @@ object ClintGecko {
         ) {
             val action = msg.optString("action")
             val query = if (msg.has("query")) msg.opt("query") as? String else null
-            val queryAction = action == "search" || action == "unified_search"
+            val queryAction = action == "search"
             val validPayload = if (queryAction) {
                 query != null && query.length <= 256 && query.none { it.code < 0x20 || it.code == 0x7f }
             } else !msg.has("query")
-            if (validPayload && action in setOf("search", "unified_search", "bookmarks", "history", "downloads", "sales_rankings", "new_releases")) {
+            if (validPayload && action in setOf("search", "bookmarks", "history", "downloads", "sales_rankings", "new_releases")) {
                 accepted = view.webViewClient?.handleHomepageAction(view, action, query) == true
             }
         }

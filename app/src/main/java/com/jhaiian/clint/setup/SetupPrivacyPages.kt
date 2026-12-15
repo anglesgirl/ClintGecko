@@ -218,7 +218,7 @@ internal fun SetupSecurityPage(state: SetupUiState, metrics: PageMetrics, scroll
                 title = stringResource(choice.titleRes),
                 body = stringResource(choice.descRes),
                 selected = state.secureDnsMode == choice.key,
-                isDefault = choice.key == SecureDns.MODE_OFF,
+                isDefault = choice.key == SecureDns.DEFAULT_MODE,
                 onClick = {
                     if (state.secureDnsMode != choice.key) {
                         haptics.tick()

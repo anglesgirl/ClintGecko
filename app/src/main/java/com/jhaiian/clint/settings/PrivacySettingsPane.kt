@@ -64,9 +64,9 @@ fun PrivacySettingsPane(activity: SettingsActivity) {
             initialAutofillEnabled = prefs.getBoolean(ClintAutofill.PREF_AUTOFILL_ENABLED, ClintAutofill.DEFAULT_AUTOFILL_ENABLED),
             initialAutofillServiceActive = ClintAutofill.hasService(activity),
             autofillSupported = ClintAutofill.isSupported(activity),
-            initialSecureDnsMode = prefs.getString(SecureDns.PREF_MODE, SecureDns.MODE_OFF) ?: SecureDns.MODE_OFF,
-            initialSecureDnsProvider = prefs.getString(SecureDns.PREF_PROVIDER, SecureDns.PROVIDER_CLOUDFLARE) ?: SecureDns.PROVIDER_CLOUDFLARE,
-            initialSecureDnsCustomUrl = prefs.getString(SecureDns.PREF_CUSTOM_URL, "") ?: ""
+            initialSecureDnsMode = prefs.getString(SecureDns.PREF_MODE, SecureDns.DEFAULT_MODE) ?: SecureDns.DEFAULT_MODE,
+            initialSecureDnsProvider = prefs.getString(SecureDns.PREF_PROVIDER, SecureDns.DEFAULT_PROVIDER) ?: SecureDns.DEFAULT_PROVIDER,
+            initialSecureDnsCustomUrl = prefs.getString(SecureDns.PREF_CUSTOM_URL, SecureDns.DEFAULT_DOH_URI) ?: SecureDns.DEFAULT_DOH_URI
         )
     }
     var confirmDialog by remember { mutableStateOf<ConfirmDialogConfig?>(null) }

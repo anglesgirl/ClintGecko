@@ -5,7 +5,6 @@ import com.jhaiian.clint.browser.sheets.*
 import com.jhaiian.clint.browser.suggestions.*
 import com.jhaiian.clint.browser.webview.*
 import com.jhaiian.clint.browser.home.discovery.HomeDiscoveryActivity
-import com.jhaiian.clint.browser.home.search.HomeUnifiedSearchActivity
 import com.jhaiian.clint.browser.desktop.DesktopMode
 import com.jhaiian.clint.browser.desktop.SitePermissionDesktopChoices
 
@@ -111,18 +110,11 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
         const val ACTION_SEARCH = "com.jhaiian.clint.action.SEARCH"
         const val ACTION_VOICE_SEARCH = "com.jhaiian.clint.action.VOICE_SEARCH"
         private const val EXTRA_HOME_FEATURE_OPEN_URL = "clint.home.open_url"
-        private const val EXTRA_HOME_FEATURE_QUERY = "com.jhaiian.clint.browser.home.search.QUERY"
         private const val EXTRA_HOME_FEATURE_TAB = "com.jhaiian.clint.browser.home.discovery.TAB"
     }
 
     internal fun openHomepageFeature(action: String, query: String?): Boolean {
         val featureIntent = when (action) {
-            "unified_search" -> {
-                val cleanQuery = query?.trim()?.takeIf {
-                    it.isNotEmpty() && it.length <= 256 && it.none { char -> char.code < 0x20 || char.code == 0x7f }
-                } ?: return false
-                Intent(this, HomeUnifiedSearchActivity::class.java).putExtra(EXTRA_HOME_FEATURE_QUERY, cleanQuery)
-            }
             "sales_rankings" -> {
                 if (query != null) return false
                 Intent(this, HomeDiscoveryActivity::class.java).putExtra(EXTRA_HOME_FEATURE_TAB, "sales")

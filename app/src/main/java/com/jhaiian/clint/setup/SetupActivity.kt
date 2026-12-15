@@ -72,6 +72,7 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         if (prefs.getBoolean("setup_complete", false)) { startMainActivity(animated = false); return }
+        SecureDns.initializeDefaults(this)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -99,7 +100,7 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
             stripTrackingParams = prefs.getBoolean(PrivacyPrefs.STRIP_TRACKING_PARAMS, PrivacyPrefs.DEFAULT_STRIP_TRACKING_PARAMS)
             globalPrivacyControl = prefs.getBoolean(PrivacyPrefs.GLOBAL_PRIVACY_CONTROL, PrivacyPrefs.DEFAULT_GLOBAL_PRIVACY_CONTROL)
             webRtcProtection = prefs.getBoolean(PrivacyPrefs.WEBRTC_PROTECTION, PrivacyPrefs.DEFAULT_WEBRTC_PROTECTION)
-            secureDnsMode = prefs.getString(SecureDns.PREF_MODE, SecureDns.MODE_OFF) ?: SecureDns.MODE_OFF
+            secureDnsMode = prefs.getString(SecureDns.PREF_MODE, SecureDns.DEFAULT_MODE) ?: SecureDns.DEFAULT_MODE
             clearOnExit = prefs.getBoolean(PrivacyPrefs.CLEAR_ON_EXIT, PrivacyPrefs.DEFAULT_CLEAR_ON_EXIT)
             screenshotBlocking = prefs.getBoolean(PrivacyPrefs.SCREENSHOT_BLOCKING, PrivacyPrefs.DEFAULT_SCREENSHOT_BLOCKING)
             showAllAccents = accent !in SetupCuratedAccents && !isCustomAccent(accent)

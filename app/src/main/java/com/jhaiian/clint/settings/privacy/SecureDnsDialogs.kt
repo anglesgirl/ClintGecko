@@ -48,8 +48,8 @@ fun SecureDnsModeDialog(
     ) {
         data class ModeOption(val key: String, val titleRes: Int, val descRes: Int, val isDefault: Boolean)
         listOf(
-            ModeOption(SecureDns.MODE_OFF, R.string.secure_dns_mode_off, R.string.secure_dns_mode_off_desc, true),
-            ModeOption(SecureDns.MODE_INCREASED, R.string.secure_dns_mode_increased, R.string.secure_dns_mode_increased_desc, false),
+            ModeOption(SecureDns.MODE_OFF, R.string.secure_dns_mode_off, R.string.secure_dns_mode_off_desc, false),
+            ModeOption(SecureDns.MODE_INCREASED, R.string.secure_dns_mode_increased, R.string.secure_dns_mode_increased_desc, true),
             ModeOption(SecureDns.MODE_MAX, R.string.secure_dns_mode_max, R.string.secure_dns_mode_max_desc, false)
         ).forEach { option ->
             val sel = selected == option.key
@@ -99,10 +99,10 @@ fun SecureDnsProviderDialog(
     ) {
         data class ProviderOption(val key: String, val titleRes: Int, val descRes: Int, val isDefault: Boolean)
         listOf(
-            ProviderOption(SecureDns.PROVIDER_CLOUDFLARE, R.string.secure_dns_provider_cloudflare, R.string.secure_dns_provider_cloudflare_desc, true),
+            ProviderOption(SecureDns.PROVIDER_CLOUDFLARE, R.string.secure_dns_provider_cloudflare, R.string.secure_dns_provider_cloudflare_desc, false),
             ProviderOption(SecureDns.PROVIDER_GOOGLE, R.string.secure_dns_provider_google, R.string.secure_dns_provider_google_desc, false),
             ProviderOption(SecureDns.PROVIDER_QUAD9, R.string.secure_dns_provider_quad9, R.string.secure_dns_provider_quad9_desc, false),
-            ProviderOption(SecureDns.PROVIDER_CUSTOM, R.string.secure_dns_provider_custom, R.string.secure_dns_provider_custom_desc, false)
+            ProviderOption(SecureDns.PROVIDER_CUSTOM, R.string.secure_dns_provider_custom, R.string.secure_dns_provider_custom_desc, true)
         ).forEach { option ->
             val sel = selected == option.key
             SelectableCard(

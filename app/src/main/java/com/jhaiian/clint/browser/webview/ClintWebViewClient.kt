@@ -54,18 +54,18 @@ class ClintWebViewClient(
     fun handleHomepageAction(view: ClintWebView, action: String, query: String? = null): Boolean {
         val activity = view.context as? MainActivity ?: return false
         if (activity.tabManager.activeTab?.webView !== view) return false
-        val queryAction = action == "search" || action == "unified_search"
+        val queryAction = action == "search"
         val cleanQuery = if (queryAction) {
             query?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && it.none { char -> char.code < 0x20 || char.code == 0x7f } }
                 ?: return false
         } else null
-        if (action !in setOf("search", "unified_search", "bookmarks", "history", "downloads", "sales_rankings", "new_releases")) return false
+        if (action !in setOf("search", "bookmarks", "history", "downloads", "sales_rankings", "new_releases")) return false
         if (!queryAction && query != null) return false
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed || activity.tabManager.activeTab?.webView !== view) return@runOnUiThread
             when (action) {
                 "search" -> activity.onSearchSubmitted(cleanQuery!!)
-                "unified_search", "sales_rankings", "new_releases" -> activity.openHomepageFeature(action, cleanQuery)
+                "sales_rankings", "new_releases" -> activity.openHomepageFeature(action, cleanQuery)
                 "bookmarks" -> activity.onMenuBookmarks()
                 "history" -> activity.onMenuHistory()
                 "downloads" -> activity.onMenuDownloads()

@@ -617,12 +617,6 @@
             android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
-            android:name=".browser.home.search.HomeUnifiedSearchActivity"
-            android:exported="false"
-            android:configChanges="uiMode|screenSize|smallestScreenSize|screenLayout|orientation"
-            android:parentActivityName=".browser.MainActivity" />
-
-        <activity
             android:name=".browser.home.discovery.HomeDiscoveryActivity"
             android:exported="false"
             android:configChanges="uiMode|screenSize|smallestScreenSize|screenLayout|orientation"
