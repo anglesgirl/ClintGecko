@@ -21,9 +21,9 @@
   const fc2InText = /(?<![A-Z0-9])FC2[-_ ]*(?:PPV[-_ ]*)?(\d{5,10})(?![A-Z0-9])/i;
   const sites = [
     { id: "missav", name: "MissAV", host: "missav.ws", makeUrl: q => `https://missav.ws/search/${encodePath(q)}`, linkSelector: ".thumbnail a[href], .video-item a[href]", cardSelector: ".thumbnail, .video-item", detailPath: /^\/(?!(?:search|tags?|categories|category|actresses|actors|makers|genres|login|register)\/)(?:[a-z0-9-]{1,16}\/)?(?=[a-z0-9-]*[0-9])[a-z0-9]+(?:-[a-z0-9]+)+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
-    { id: "jable", name: "Jable.TV", host: "jable.tv", makeUrl: q => `https://jable.tv/search/${encodePath(q)}/`, linkSelector: ".video-img-box a[href]", cardSelector: ".video-img-box", detailPath: /^\/videos\/[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
+    { id: "jable", name: "Jable.TV", host: "jable.tv", makeUrl: q => `https://jable.tv/search/${encodePath(q)}/`, linkSelector: ".video-img-box a[href], a.video-img-box[href], .video-item a[href], a[href*='/videos/']", cardSelector: ".video-img-box, .video-item", detailPath: /^\/videos\/[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
     { id: "avjoy", name: "AvJoy", host: "avjoy.me", makeUrl: q => `https://avjoy.me/search/videos/${encodePath(q)}`, linkSelector: ".content-row .content-info a[href]", cardSelector: ".content-row", detailPath: /^\/videos?\/(?:[0-9]+\/)?[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
-    { id: "pigav", name: "PigAV", host: "pigav.com", makeUrl: q => `https://pigav.com/search?search=${encodeParam(q)}&searchTarget=local`, linkSelector: ".video-item a[href], .video a[href], .thumbnail a[href], a[href*='/w/'], a[href*='/video/'], a[href*='/videos/']", cardSelector: ".video-item, .video, .thumbnail", detailPath: /^\/(?:w|videos?)\/[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
+    { id: "pigav", name: "PigAV", host: "pigav.com", makeUrl: q => `https://pigav.com/search?search=${encodeParam(q)}&searchTarget=local`, apiUrl: q => `https://pigav.com/api/v1/search/videos?search=${encodeParam(q)}&searchTarget=local&start=0&count=20`, linkSelector: "a[href*='/w/'], a[href*='/videos/watch/']", cardSelector: ".video-item, .video, .thumbnail", detailPath: /^\/(?:w\/[^/]+|videos?\/watch\/[^/]+|videos?\/[^/]+)\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
     { id: "avtoday", name: "AVToday", host: "avtoday.io", makeUrl: q => `https://avtoday.io/search?s=${encodeParam(q)}`, linkSelector: ".thumbnail a[href], .video-item a[href]", cardSelector: ".thumbnail, .video-item", detailPath: /^\/(?:[a-z0-9_-]+\/)?videos?\/[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
     { id: "javhd", name: "JavHDPorn", host: "javhdporn.net", makeUrl: q => `https://www.javhdporn.net/?s=${encodeParam(q)}`, linkSelector: "article a[href], .video-item a[href]", cardSelector: "article, .video-item", detailPath: /^\/(?:videos?\/|zh\/(?:[^/]+\/)?videos?\/)?[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
     { id: "7mmtv", name: "7MMTV", host: "7mmtv.sx", makeUrl: q => `https://7mmtv.sx/zh/searchall_search/all/${encodePath(q)}/1.html`, linkSelector: "a[href*='_content/']", cardSelector: ".video, .item, li, .thumbnail", detailPath: /^\/(?:[a-z]+\/)?[a-z_]+_content\/[0-9]+\/[^/]+\.html$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
@@ -222,6 +222,15 @@
       more.textContent = `另有 ${result.items.length - MAX_VISIBLE_RESULTS} 条结果未显示。`;
       card.list.append(more);
     }
+    if (result.actionUrl && allowsUrl(result.actionUrl, site)) {
+      const openSource = document.createElement("a");
+      openSource.className = "source-open-link";
+      openSource.href = result.actionUrl;
+      openSource.target = "_blank";
+      openSource.rel = "noopener";
+      openSource.textContent = result.actionLabel || "在新标签打开来源搜索页";
+      card.list.append(openSource);
+    }
     updateSummary();
   }
 
@@ -313,9 +322,62 @@
     return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
   }
 
+  function parsePigAv(payload, query, site) {
+    if (!payload || !Array.isArray(payload.data)) {
+      return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口没有返回可识别的视频数据。" };
+    }
+    if (payload.data.length === 0) {
+      return { status: "EMPTY", items: [], message: "PigAV 当前搜索没有匹配结果。" };
+    }
+    const queryCode = normalizeCode(query);
+    const found = new Map();
+    payload.data.forEach(video => {
+      if (!video || typeof video !== "object") return;
+      const uuid = String(video.uuid || "");
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid)) return;
+      const title = String(video.name || "").trim();
+      if (!title) return;
+      const url = new URL(`/w/${uuid}`, `https://${site.host}`);
+      if (!allowsUrl(url.href, site) || !site.detailPath.test(url.pathname)) return;
+      const code = extractCode(`${title} ${video.url || ""} ${video.originalUrl || ""}`);
+      if (queryCode && (!code || compactCode(code) !== compactCode(queryCode))) return;
+      let imageUrl = "";
+      for (const candidate of [video.thumbnailPath, video.thumbnailUrl]) {
+        if (typeof candidate !== "string" || !candidate.trim()) continue;
+        try {
+          const image = new URL(candidate, `https://${site.host}`);
+          if (image.protocol !== "https:" || !allowsUrl(image.href, site)) continue;
+          image.hash = "";
+          imageUrl = image.href;
+          break;
+        } catch (_) {}
+      }
+      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code, imageUrl });
+    });
+    if (found.size === 0) {
+      return queryCode
+        ? { status: "EMPTY", items: [], message: "页面有结果，但没有符合的精确番号。" }
+        : { status: "PARSE_ERROR", items: [], message: "PigAV 返回视频数据，但没有可用的标题或安全链接。" };
+    }
+    const items = Array.from(found.values());
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
+  }
+
+  function cloudflareChallengeResult(site, query, httpStatus = 0) {
+    const openUrl = site.makeUrl(query);
+    return {
+      status: "NETWORK_ERROR",
+      items: [],
+      message: `来源返回 Cloudflare 浏览器验证页${httpStatus ? `（HTTP ${httpStatus}）` : ""}；先打开搜索页完成验证，再返回重试。`,
+      actionUrl: allowsUrl(openUrl, site) ? openUrl : "",
+      actionLabel: "在新标签打开来源搜索页"
+    };
+  }
+
   async function fetchAndParse(site, query, signal) {
     const normalizedQuery = normalizeCode(query) || query.trim();
-    const requestUrl = site.makeUrl(normalizedQuery);
+    const openUrl = site.makeUrl(normalizedQuery);
+    const requestUrl = site.apiUrl ? site.apiUrl(normalizedQuery) : openUrl;
     if (!allowsUrl(requestUrl, site)) {
       return { status: "PARSE_ERROR", items: [], message: "搜索网址不在允许的来源域名。" };
     }
@@ -324,6 +386,12 @@
     if (!allowsUrl(finalUrl, site)) {
       return { status: "NETWORK_ERROR", items: [], message: "来源跳转到其他域名，未显示结果。" };
     }
+    if (response.status === 403) {
+      const errorPage = await response.clone().text().catch(() => "");
+      if (/Just a moment|__cf_chl_|__CF\$cv\$params|challenge-platform|cf-browser-verification/i.test(errorPage)) {
+        return cloudflareChallengeResult(site, normalizedQuery, response.status);
+      }
+    }
     if (response.status === 429) {
       return { status: "NETWORK_ERROR", items: [], message: "来源暂时限制查询，请稍后重试。" };
     }
@@ -331,6 +399,20 @@
       return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
     }
     const contentType = response.headers.get("content-type") || "";
+    if (site.id === "pigav") {
+      if (!contentType.toLowerCase().includes("json")) {
+        return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口未返回 JSON 视频数据。" };
+      }
+      const jsonText = await response.text();
+      if (new TextEncoder().encode(jsonText).byteLength > MAX_HTML_BYTES) {
+        return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索数据超过安全解析上限。" };
+      }
+      let payload;
+      try { payload = JSON.parse(jsonText); } catch (_) {
+        return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口返回了无效 JSON。" };
+      }
+      return parsePigAv(payload, query, site);
+    }
     if (contentType && !contentType.toLowerCase().includes("html")) {
       return { status: "PARSE_ERROR", items: [], message: "来源未返回 HTML 搜索页。" };
     }
@@ -342,6 +424,10 @@
     if (!html.trim()) return { status: "PARSE_ERROR", items: [], message: "来源没有返回页面内容。" };
     if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) {
       return { status: "PARSE_ERROR", items: [], message: "搜索页超过安全解析上限。" };
+    }
+    if (/<title[^>]*>\s*(?:Just a moment|Attention Required|Checking your browser)/i.test(html) ||
+        /id=["'](?:cf-chl-widget|cf-challenge-running|cf-browser-verification)["']/i.test(html)) {
+      return cloudflareChallengeResult(site, normalizedQuery);
     }
     return parsePage(html, finalUrl, query, site);
   }
@@ -366,10 +452,13 @@
     } catch (error) {
       if (requestGeneration !== generation || controllers.get(site.id) !== controller) return;
       const timedOut = error?.name === "AbortError";
+      const openUrl = site.id === "avjoy" ? site.makeUrl(normalizeCode(activeQuery) || activeQuery.trim()) : "";
       const result = {
         status: timedOut ? "TIMEOUT" : "NETWORK_ERROR",
         items: [],
-        message: timedOut ? "连接超时，可重试。" : "Gecko 网络访问失败；请检查网络或稍后重试。"
+        message: timedOut ? "连接超时，可打开 AvJoy 搜索页确认是否可访问，或重试。" : "Gecko 网络访问失败；请检查网络或稍后重试。",
+        actionUrl: allowsUrl(openUrl, site) ? openUrl : "",
+        actionLabel: "直接打开 AvJoy 搜索页"
       };
       renderResult(site, result, requestGeneration, controller);
     } finally {
