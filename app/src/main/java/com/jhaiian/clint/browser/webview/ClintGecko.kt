@@ -71,9 +71,7 @@ object ClintGecko {
     private const val ADBLOCK_XPI_SHA256 = "0fe447fbfb52524301294168f2f63854388430ebd12956333e73c6cc498b5328"
     private const val MAX_ADBLOCK_XPI_BYTES = 64L * 1024L * 1024L
     private val ADBLOCK_XPI_URLS = listOf(
-        "https://gh-proxy.com/https://raw.githubusercontent.com/anglesgirl/ClintGecko/576441abe7538532ee378057cff24bb09b02d71a/extension-mirror/clint-ublock-1.77.4.2.xpi",
-        "https://ghfast.top/https://raw.githubusercontent.com/anglesgirl/ClintGecko/576441abe7538532ee378057cff24bb09b02d71a/extension-mirror/clint-ublock-1.77.4.2.xpi",
-        "https://raw.githubusercontent.com/anglesgirl/ClintGecko/576441abe7538532ee378057cff24bb09b02d71a/extension-mirror/clint-ublock-1.77.4.2.xpi"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/refs/heads/test/javbrowser-home-extension/extension-mirror/clint-ublock-1.77.4.2.xpi"
     )
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
