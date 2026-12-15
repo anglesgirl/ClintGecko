@@ -217,7 +217,7 @@ internal class HomeUnifiedSearchRepository : AutoCloseable {
     private fun closest(element: Element, selector: String): Element? {
         var current: Element? = element
         while (current != null && current.tagName() !in setOf("body", "html")) {
-            if (current.is(selector)) return current
+            if (current.`is`(selector)) return current
             current = current.parent()
         }
         return null
