@@ -127,7 +127,7 @@
     "<all_urls>"
   ],
   "short_name": "uBlock₀",
-  "version": "1.77.4.5",
+  "version": "1.77.4.6",
   "web_accessible_resources": [
     "/web_accessible_resources/*"
   ]

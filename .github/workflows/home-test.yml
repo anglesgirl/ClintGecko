@@ -49,7 +49,7 @@ jobs:
       - name: Grant Execute Permission for Gradle Wrapper
         run: chmod +x gradlew
 
-      - name: Verify privacy-clean defaults and pinned uBlock
+      - name: Verify bundled uBlock source, defaults, and list recovery
         run: python3 extension-mirror/build_clint_ublock.py --check
 
       - name: Generate temporary test signing key
@@ -85,6 +85,43 @@ jobs:
           test "${#APKS[@]}" -eq 1
           test "${APKS[0]}" = app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
           stat -c '%n\t%s bytes' "${APKS[0]}"
+
+      - name: Verify uBlock and all three rule files are inside the APK
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+
+          apk = "app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk"
+          expected_id = "clint-ublock@anglesya.win"
+          expected_version = "1.77.4.6"
+          required = {
+              "assets/clint-ublock/manifest.json",
+              "assets/clint-ublock/assets/assets.json",
+              "assets/clint-ublock/assets/clint-filters/easylist.txt",
+              "assets/clint-ublock/assets/clint-filters/adguard-mobile.txt",
+              "assets/clint-ublock/assets/clint-filters/adguard-chinese.txt",
+          }
+          with zipfile.ZipFile(apk) as archive:
+              names = set(archive.namelist())
+              missing = required - names
+              if missing:
+                  raise SystemExit(f"APK is missing uBlock assets: {sorted(missing)}")
+              if any(name.startswith("assets/clint-ublock/") and name.endswith(".xpi") for name in names):
+                  raise SystemExit("The APK must contain the unpacked built-in extension, not an XPI installer")
+              manifest = json.loads(archive.read("assets/clint-ublock/manifest.json"))
+              addon_id = manifest["browser_specific_settings"]["gecko"]["id"]
+              if addon_id != expected_id or manifest["version"] != expected_version:
+                  raise SystemExit(f"Unexpected built-in extension: {addon_id} {manifest['version']}")
+              assets = json.loads(archive.read("assets/clint-ublock/assets/assets.json"))
+              for key in ("easylist", "adguard-mobile", "CHN-0"):
+                  if key not in assets or assets[key].get("off") is True:
+                      raise SystemExit(f"Default filter list is missing or disabled: {key}")
+              for path in sorted(required):
+                  if path.endswith(".txt") and not archive.read(path).strip():
+                      raise SystemExit(f"Packaged local filter file is empty: {path}")
+          print("Verified bundled uBlock manifest, enabled list metadata, and local filters in the ARM64 APK")
+          PY
 
       - name: Upload arm64 test APK
         uses: actions/upload-artifact@v7

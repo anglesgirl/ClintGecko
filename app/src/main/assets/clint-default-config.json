@@ -41,8 +41,8 @@
   "extensions": [
     {
       "id": "clint-ublock@anglesya.win",
-      "version": "1.77.4.5",
-      "sha256": "eb04ee6a8983b3266b89f945cc4277b8738cdc06d024f4b5b237c2babd0eb669",
+      "version": "1.77.4.6",
+      "sha256": "aa2a94c0d0bcee82fc0b295d080e3d507874a8bf5a2aa8ffc686b86731f4a28b",
       "defaultFilterLists": ["easylist", "adguard-mobile", "CHN-0"]
     }
   ],

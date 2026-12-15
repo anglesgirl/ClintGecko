@@ -24,6 +24,12 @@ val allAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 val onlyAbi: String? = providers.gradleProperty("onlyAbi").orNull?.takeIf { it in allAbis }
 val buildAbis = onlyAbi?.let { listOf(it) } ?: allAbis
 val skipMinify = providers.gradleProperty("skipMinify").isPresent
+val prepareBundledUblockAssets = tasks.register<Sync>("prepareBundledUblockAssets") {
+    from(rootProject.file("extension-mirror/source/ublock-origin-1.77.4.2")) {
+        into("clint-ublock")
+    }
+    into(layout.buildDirectory.dir("generated/ublockAssets"))
+}
 
 android {
     namespace = "com.jhaiian.clint"
@@ -143,6 +149,11 @@ android {
         language {
             enableSplit = false
         }
+    }
+
+    sourceSets.getByName("main").assets.apply {
+        srcDir(prepareBundledUblockAssets)
+        exclude("clint-ublock/*.xpi")
     }
 }
 

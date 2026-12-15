@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -16,12 +15,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = ROOT.parent
 SOURCE = ROOT / "source" / "ublock-origin-1.77.4.2"
-OUTPUT = ROOT / "clint-ublock-1.77.4.5.xpi"
-FALLBACK_COPY = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-ublock" / "clint-ublock-1.77.4.5.xpi"
+OUTPUT = ROOT / "clint-ublock-1.77.4.6.xpi"
 DEFAULT_CONFIG = PROJECT_ROOT / "app" / "src" / "main" / "assets" / "clint-default-config.json"
 EXPECTED_ID = "clint-ublock@anglesya.win"
-EXPECTED_VERSION = "1.77.4.5"
-EXPECTED_SHA256 = "eb04ee6a8983b3266b89f945cc4277b8738cdc06d024f4b5b237c2babd0eb669"
+EXPECTED_VERSION = "1.77.4.6"
+EXPECTED_SHA256 = "aa2a94c0d0bcee82fc0b295d080e3d507874a8bf5a2aa8ffc686b86731f4a28b"
 EXPECTED_FILTERS = ["easylist", "adguard-mobile", "CHN-0"]
 EXPECTED_SETTINGS = {
     "app_theme": "system",
@@ -159,21 +157,16 @@ def verify_startup_state_behavior() -> None:
         raise SystemExit("Filter-list selection must finish before the startup engine load")
 
     gecko_source = (PROJECT_ROOT / "app" / "src" / "main" / "java" / "com" / "jhaiian" / "clint" / "browser" / "webview" / "ClintGecko.kt").read_text(encoding="utf-8")
-    runtime_create_pos = gecko_source.find("runtimeRef = GeckoRuntime.create")
-    preserve_state_pos = gecko_source.find("preserveTemporaryAddonState()", runtime_create_pos)
-    extension_install_pos = gecko_source.find("installExtension()", preserve_state_pos)
-    if min(runtime_create_pos, preserve_state_pos, extension_install_pos) < 0 or not (
-        runtime_create_pos < preserve_state_pos < extension_install_pos
-    ):
-        raise SystemExit("Temporary add-on storage preferences must be set before extension installation")
-    for pref in (
-        "extensions.webextensions.keepStorageOnUninstall",
-        "extensions.webextensions.keepUuidOnUninstall",
-    ):
-        if f'"{pref}"' not in gecko_source:
-            raise SystemExit(f"Missing Gecko temporary add-on persistence preference: {pref}")
-    if "GeckoPreferenceController.setGeckoPref(pref, true," not in gecko_source:
-        raise SystemExit("Temporary add-on persistence preferences must be enabled")
+    if 'private const val ADBLOCK_URI = "resource://android/assets/clint-ublock/"' not in gecko_source:
+        raise SystemExit("uBlock must load from its APK-bundled GeckoView asset directory")
+    if "controller.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID)" not in gecko_source:
+        raise SystemExit("uBlock must use GeckoView ensureBuiltIn instead of a temporary install")
+    if any(name in gecko_source for name in ("fetchRemoteAdBlocker", "installRemoteAdBlocker", "installUnsignedAsync(staged.absolutePath)")):
+        raise SystemExit("Automatic uBlock startup must not download or temporarily install an XPI")
+
+    gradle_source = (PROJECT_ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+    if "extension-mirror/source/ublock-origin-1.77.4.2" not in gradle_source or 'into("clint-ublock")' not in gradle_source or "generated/ublockAssets" not in gradle_source:
+        raise SystemExit("The Android build must package the pinned uBlock source as APK assets")
 
     script = r"""
 const assert = require('node:assert/strict');
@@ -184,9 +177,12 @@ const userFiltersPath = 'assets/clint-filters/my-filters.txt';
 const fullMetadata = Object.fromEntries(defaultKeys.map(key => [key, {}]));
 
 async function runCase(selection, metadata = fullMetadata, recoveryDone = false) {
-    const state = { clintDefaultFilterListsRecoveryV1: true };
+    const state = {
+        clintDefaultFilterListsRecoveryV1: true,
+        clintDefaultFilterListsRecoveryV2: true,
+    };
     if (selection !== undefined) { state.selectedFilterLists = selection; }
-    if (recoveryDone) { state.clintDefaultFilterListsRecoveryV2 = true; }
+    if (recoveryDone) { state.clintDefaultFilterListsRecoveryV3 = true; }
     let saveCount = 0;
     const µb = {
         userFiltersPath,
@@ -217,7 +213,7 @@ async function runCase(selection, metadata = fullMetadata, recoveryDone = false)
         selected: µb.selectedFilterLists,
         stored: state.selectedFilterLists,
         saveCount,
-        recoveryDone: state.clintDefaultFilterListsRecoveryV2 === true,
+        recoveryDone: state.clintDefaultFilterListsRecoveryV3 === true,
     };
 }
 
@@ -343,15 +339,9 @@ def main() -> None:
             raise SystemExit(f"Generated XPI SHA-256 mismatch: {generated_hash}")
 
         if args.check:
-            if not OUTPUT.is_file() or sha256(OUTPUT) != EXPECTED_SHA256:
-                raise SystemExit("Checked-in XPI is missing or does not match its pinned SHA-256")
-            if not FALLBACK_COPY.is_file() or sha256(FALLBACK_COPY) != EXPECTED_SHA256:
-                raise SystemExit("APK-bundled XPI fallback is missing or does not match its pinned SHA-256")
-            print(f"Verified privacy-clean defaults and pinned uBlock {EXPECTED_VERSION} ({EXPECTED_SHA256})")
+            print(f"Verified APK-bundled uBlock source {EXPECTED_VERSION} ({EXPECTED_SHA256})")
         else:
             os.replace(temporary, OUTPUT)
-            FALLBACK_COPY.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(OUTPUT, FALLBACK_COPY)
             print(f"Built {OUTPUT} ({OUTPUT.stat().st_size} bytes; SHA-256 {generated_hash})")
     finally:
         temporary.unlink(missing_ok=True)

@@ -449,8 +449,8 @@ onBroadcast(msg => {
 
 µb.loadSelectedFilterLists = async function() {
     const bin = await vAPI.storage.get('selectedFilterLists');
-    const recoveryBin = await vAPI.storage.get('clintDefaultFilterListsRecoveryV2');
-    const recoveryDone = recoveryBin instanceof Object && recoveryBin.clintDefaultFilterListsRecoveryV2 === true;
+    const recoveryBin = await vAPI.storage.get('clintDefaultFilterListsRecoveryV3');
+    const recoveryDone = recoveryBin instanceof Object && recoveryBin.clintDefaultFilterListsRecoveryV3 === true;
     const defaultFilterListKeys = [ 'easylist', 'adguard-mobile', 'CHN-0' ];
     if ( bin instanceof Object && Array.isArray(bin.selectedFilterLists) ) {
         this.selectedFilterLists = bin.selectedFilterLists;
@@ -470,7 +470,7 @@ onBroadcast(msg => {
             selectedDefaultFilterListCount === 0 && hasOtherFilterList
         ) {
             if ( recoveryDone === false ) {
-                await vAPI.storage.set({ clintDefaultFilterListsRecoveryV2: true });
+                await vAPI.storage.set({ clintDefaultFilterListsRecoveryV3: true });
             }
             return;
         }
@@ -487,7 +487,7 @@ onBroadcast(msg => {
                 defaultFilterListKeys.filter(key => this.selectedFilterLists.includes(key) === false)
             );
             await this.saveSelectedFilterLists(migratedSelection);
-            await vAPI.storage.set({ clintDefaultFilterListsRecoveryV2: true });
+            await vAPI.storage.set({ clintDefaultFilterListsRecoveryV3: true });
             return;
         }
     }
@@ -504,7 +504,7 @@ onBroadcast(msg => {
         return;
     }
     await this.saveSelectedFilterLists(selectedListKeys);
-    await vAPI.storage.set({ clintDefaultFilterListsRecoveryV2: true });
+    await vAPI.storage.set({ clintDefaultFilterListsRecoveryV3: true });
 };
 
 µb.saveSelectedFilterLists = function(newKeys, append = false) {

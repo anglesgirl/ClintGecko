@@ -15,7 +15,6 @@ import org.json.JSONObject
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoPreferenceController
 import org.mozilla.geckoview.GeckoResult
-import org.mozilla.geckoview.GeckoWebExecutor
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
@@ -25,8 +24,6 @@ import org.mozilla.geckoview.WebExtensionController
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
 import java.io.IOException
-import java.io.File
-import java.security.MessageDigest
 import java.net.SocketTimeoutException
 import java.util.Collections
 import java.util.WeakHashMap
@@ -68,13 +65,7 @@ object ClintGecko {
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
     internal const val ADBLOCK_ID = PinnedUblockConfig.ID
-    private const val ADBLOCK_VERSION = PinnedUblockConfig.VERSION
-    private const val ADBLOCK_XPI_SHA256 = PinnedUblockConfig.SHA256
-    private const val MAX_ADBLOCK_XPI_BYTES = 64L * 1024L * 1024L
-    private const val ADBLOCK_FALLBACK_ASSET = "clint-ublock/clint-ublock-1.77.4.5.xpi"
-    private val ADBLOCK_XPI_URLS = listOf(
-        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/refs/heads/test/javbrowser-home-extension/extension-mirror/clint-ublock-1.77.4.5.xpi"
-    )
+    private const val ADBLOCK_URI = "resource://android/assets/clint-ublock/"
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
     private const val READY_TIMEOUT_MS = 8000L
@@ -221,7 +212,6 @@ object ClintGecko {
         ignoreErrors { ExtensionBackup.applyPending(appContext) }
         ignoreErrors { CookieBackup.applyPending(appContext) }
         runtimeRef = GeckoRuntime.create(appContext, settings)
-        preserveTemporaryAddonState()
         disableTelemetry()
         applyFindColors()
         applyFontSize(appContext)
@@ -237,6 +227,7 @@ object ClintGecko {
         runtime.webExtensionController.setExtensionProcessDelegate(extensionProcessDelegate)
         ClintExtensions.init(appContext, runtime)
         installExtension()
+        ensureBuiltInAdBlocker()
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
         io.execute {
             ignoreErrors { loadRuntime() }
@@ -288,19 +279,6 @@ object ClintGecko {
         }
     }
 
-    private fun preserveTemporaryAddonState() {
-        listOf(
-            "extensions.webextensions.keepStorageOnUninstall",
-            "extensions.webextensions.keepUuidOnUninstall"
-        ).forEach { pref ->
-            runCatching {
-                GeckoPreferenceController.setGeckoPref(pref, true, GeckoPreferenceController.PREF_BRANCH_USER)
-            }.onFailure { error ->
-                Log.w(TAG, "Could not preserve temporary add-on state ($pref)", error)
-            }
-        }
-    }
-
     private fun disableTelemetry() {
         telemetryOffBooleans.forEach { pref ->
             ignoreErrors { GeckoPreferenceController.setGeckoPref(pref, false, GeckoPreferenceController.PREF_BRANCH_USER) }
@@ -332,7 +310,6 @@ object ClintGecko {
                     extension = ext
                     ext.setMessageDelegate(backgroundDelegate, BG_APP)
                     synchronized(views) { views.values.toList() }.forEach { it.get()?.attachExtension(ext) }
-                    ensureRemoteAdBlocker()
                 }
                 markReady()
             },
@@ -340,176 +317,46 @@ object ClintGecko {
         )
     }
 
-    private val remoteAdBlockerInstallInFlight = AtomicBoolean(false)
-
-    private fun ensureRemoteAdBlocker() {
-        if (!remoteAdBlockerInstallInFlight.compareAndSet(false, true)) return
-        runtime.webExtensionController.list().accept(
-            { installed ->
-                val current = installed.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
-                when {
-                    current == null -> restoreOrFetchRemoteAdBlocker()
-                    !current.isBuiltIn && current.metaData.version == ADBLOCK_VERSION -> {
-                        remoteAdBlockerInstallInFlight.set(false)
-                        ClintExtensions.refresh()
-                        Log.i(TAG, "Modified uBlock Origin is already installed")
+    private fun ensureBuiltInAdBlocker() {
+        val controller = runtime.webExtensionController
+        controller.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID).accept(
+            { ext ->
+                if (ext == null || ext.id != ADBLOCK_ID || !ext.isBuiltIn || ext.metaData.version != PinnedUblockConfig.VERSION) {
+                    Log.e(TAG, "GeckoView did not return the expected built-in uBlock extension")
+                    return@accept
+                }
+                fun reportEnabled(extension: WebExtension) {
+                    ClintExtensions.refresh()
+                    if (!extension.metaData.enabled) {
+                        Log.e(TAG, "Bundled uBlock Origin remains disabled")
+                        return
                     }
-                    else -> runtime.webExtensionController.uninstall(current).accept(
-                        {
-                            Log.i(TAG, "Removed previous uBlock Origin before pinned remote installation")
-                            restoreOrFetchRemoteAdBlocker()
+                    runCatching { UnsignedExtensionStore.forget(appContext, ADBLOCK_ID) }
+                    Log.i(TAG, "Bundled uBlock Origin ${extension.metaData.version} is ready")
+                }
+                if (ext.metaData.enabled) {
+                    reportEnabled(ext)
+                } else {
+                    controller.enable(ext, WebExtensionController.EnableSource.APP).accept(
+                        { appEnabled ->
+                            val afterAppEnable = appEnabled ?: ext
+                            if (afterAppEnable.metaData.enabled) {
+                                reportEnabled(afterAppEnable)
+                            } else {
+                                controller.enable(afterAppEnable, WebExtensionController.EnableSource.USER).accept(
+                                    { userEnabled -> reportEnabled(userEnabled ?: afterAppEnable) },
+                                    { error -> Log.e(TAG, "Could not enable bundled uBlock Origin", error) }
+                                )
+                            }
                         },
-                        { error ->
-                            Log.w(TAG, "Could not remove previous uBlock Origin; trying remote replacement", error)
-                            restoreOrFetchRemoteAdBlocker()
-                        }
+                        { error -> Log.e(TAG, "Could not enable bundled uBlock Origin", error) }
                     )
                 }
             },
-            { error -> failRemoteAdBlocker("could not inspect installed extensions", error) }
-        )
-    }
-
-    private fun restoreOrFetchRemoteAdBlocker() {
-        val stored = UnsignedExtensionStore.stored(appContext, ADBLOCK_ID)
-        if (stored != null) {
-            if (verifyRemoteAdBlocker(stored)) {
-                Log.i(TAG, "Restoring verified modified uBlock Origin from app storage")
-                installRemoteAdBlocker(stored)
-                return
-            }
-            Log.w(TAG, "Stored uBlock Origin package failed pinned verification; downloading a fresh copy")
-            UnsignedExtensionStore.forget(appContext, ADBLOCK_ID)
-        }
-        fetchRemoteAdBlocker(0)
-    }
-
-    private fun fetchRemoteAdBlocker(sourceIndex: Int) {
-        if (sourceIndex >= ADBLOCK_XPI_URLS.size) {
-            installBundledAdBlockerFallback()
-            return
-        }
-        val url = ADBLOCK_XPI_URLS[sourceIndex]
-        val sourcePrefix = url.substringBeforeLast('/') + "/"
-        val fetch = runCatching {
-            GeckoWebExecutor(runtime).fetch(
-                org.mozilla.geckoview.WebRequest(url),
-                GeckoWebExecutor.FETCH_FLAGS_ANONYMOUS
-            )
-        }.getOrElse { error ->
-            Log.w(TAG, "Ad blocker source $sourceIndex could not be requested; trying fallback", error)
-            fetchRemoteAdBlocker(sourceIndex + 1)
-            return
-        }
-        fetch.accept(
-            { response ->
-                val body = response?.body
-                if (response == null || response.statusCode !in 200..299 || body == null || !response.uri.startsWith(sourcePrefix)) {
-                    body?.close()
-                    Log.w(TAG, "Ad blocker source $sourceIndex returned an invalid response; trying fallback")
-                    fetchRemoteAdBlocker(sourceIndex + 1)
-                    return@accept
-                }
-                val queued = runCatching {
-                    io.execute {
-                        val staged = runCatching { UnsignedExtensionStore.stage(appContext, body) }.getOrNull()
-                        if (staged == null) {
-                            Log.w(TAG, "Ad blocker source $sourceIndex did not contain a valid XPI; trying fallback")
-                            fetchRemoteAdBlocker(sourceIndex + 1)
-                            return@execute
-                        }
-                        if (!verifyRemoteAdBlocker(staged)) {
-                            staged.delete()
-                            Log.w(TAG, "Ad blocker source $sourceIndex failed package verification; trying fallback")
-                            fetchRemoteAdBlocker(sourceIndex + 1)
-                            return@execute
-                        }
-                        main.post {
-                            installRemoteAdBlocker(staged)
-                        }
-                    }
-                }.isSuccess
-                if (!queued) {
-                    body.close()
-                    Log.w(TAG, "Could not schedule XPI staging from source $sourceIndex; trying fallback")
-                    fetchRemoteAdBlocker(sourceIndex + 1)
-                }
-            },
             { error ->
-                Log.w(TAG, "Ad blocker source $sourceIndex failed; trying fallback", error)
-                fetchRemoteAdBlocker(sourceIndex + 1)
+                Log.e(TAG, "Could not register APK-bundled uBlock Origin; it will retry next launch", error)
             }
         )
-    }
-
-    private fun installBundledAdBlockerFallback() {
-        Log.w(TAG, "EdgeOne uBlock download failed; trying the APK-bundled verified XPI")
-        val queued = runCatching {
-            io.execute {
-                val staged = runCatching {
-                    appContext.assets.open(ADBLOCK_FALLBACK_ASSET).use {
-                        UnsignedExtensionStore.stage(appContext, it)
-                    }
-                }.getOrNull()
-                if (staged == null || !verifyRemoteAdBlocker(staged)) {
-                    staged?.delete()
-                    main.post { failRemoteAdBlocker("APK-bundled uBlock XPI failed pinned verification") }
-                    return@execute
-                }
-                main.post { installRemoteAdBlocker(staged) }
-            }
-        }.isSuccess
-        if (!queued) failRemoteAdBlocker("could not schedule APK-bundled uBlock fallback")
-    }
-
-    private fun installRemoteAdBlocker(staged: File) {
-        installUnsignedAsync(staged.absolutePath) { result ->
-            val installedId = UnsignedExtensionStore.installedId(result)
-            if (installedId != ADBLOCK_ID) {
-                val previouslyStored = UnsignedExtensionStore.stored(appContext, ADBLOCK_ID)?.absolutePath == staged.absolutePath
-                if (!previouslyStored) staged.delete()
-                val reason = result?.optString("error")?.takeIf { it.isNotBlank() }
-                    ?: "extension ID did not match $ADBLOCK_ID"
-                failRemoteAdBlocker("temporary unsigned install failed: $reason")
-            } else {
-                runCatching {
-                    ClintExtensions.rememberAutomaticUnsignedInstall(ADBLOCK_ID, staged)
-                }.onFailure { error ->
-                    Log.e(TAG, "Installed modified uBlock Origin but could not persist its restore state", error)
-                }
-                remoteAdBlockerInstallInFlight.set(false)
-                Log.i(TAG, "Installed modified uBlock Origin $ADBLOCK_VERSION using the XPI mirror or saved copy")
-            }
-        }
-    }
-
-    private fun verifyRemoteAdBlocker(file: File): Boolean = runCatching {
-        if (!file.isFile || file.length() !in 1..MAX_ADBLOCK_XPI_BYTES) return@runCatching false
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        if (!actualHash.equals(ADBLOCK_XPI_SHA256, ignoreCase = true)) return@runCatching false
-        java.util.zip.ZipFile(file).use zipUse@ { archive ->
-            val manifest = archive.getEntry("manifest.json") ?: return@zipUse false
-            archive.getInputStream(manifest).bufferedReader(Charsets.UTF_8).use { reader ->
-                val json = JSONObject(reader.readText())
-                val id = json.optJSONObject("browser_specific_settings")
-                    ?.optJSONObject("gecko")?.optString("id")
-                id == ADBLOCK_ID && json.optString("version") == ADBLOCK_VERSION
-            }
-        }
-    }.getOrDefault(false)
-
-    private fun failRemoteAdBlocker(reason: String, error: Throwable? = null) {
-        remoteAdBlockerInstallInFlight.set(false)
-        Log.e(TAG, "Automatic modified uBlock Origin installation failed; it will retry next app start: $reason", error)
     }
 
     private val backgroundDelegate = object : WebExtension.MessageDelegate {
