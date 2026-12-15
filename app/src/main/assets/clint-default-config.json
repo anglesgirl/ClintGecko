@@ -40,10 +40,10 @@
   },
   "extensions": [
     {
-      "id": "clint-ublock@anglesya.win",
-      "version": "1.77.4.6",
-      "sha256": "bad47716775e1eaeb9fe81b6b70bc57f576db53b4caad1d23a2dc10bdd979e08",
-      "defaultFilterLists": ["easylist", "adguard-mobile", "CHN-0"]
+      "id": "uBlock0@raymondhill.net",
+      "version": "1.75.0",
+      "sha256": "92b5ab713f206c816c1953c03d18264eba68a15df3bb9711d9b27f9bb8ca9c76",
+      "defaultFilterLists": ["easylist"]
     }
   ],
   "containsPersonalData": false

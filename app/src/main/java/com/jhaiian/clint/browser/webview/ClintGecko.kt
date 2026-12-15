@@ -65,7 +65,7 @@ object ClintGecko {
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
     internal const val ADBLOCK_ID = PinnedUblockConfig.ID
-    private const val ADBLOCK_URI = "resource://android/assets/clint-ublock/"
+    private const val ADBLOCK_URI = "resource://android/assets/ublock-origin/"
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
     private const val READY_TIMEOUT_MS = 8000L

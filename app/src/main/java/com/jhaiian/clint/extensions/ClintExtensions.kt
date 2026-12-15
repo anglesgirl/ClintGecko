@@ -168,7 +168,7 @@ object ClintExtensions {
             .edit().putBoolean(BUTTON_PINNED_PREF, pinned).apply()
     }
 
-    private fun isBuiltIn(ext: WebExtension) = ext.isBuiltIn || ext.id == BUILT_IN_ID
+    private fun isBuiltIn(ext: WebExtension) = ext.id == BUILT_IN_ID
 
     fun isXpiUrl(url: String?): Boolean {
         if (url == null) return false
@@ -509,6 +509,7 @@ object ClintExtensions {
     }
 
     fun uninstall(info: ExtensionInfo) {
+        if (info.raw.isBuiltIn) return
         requireParentalApproval(
             appContext.getString(R.string.parental_ext_uninstall_title, info.name),
             appContext.getString(R.string.parental_ext_uninstall_message),
@@ -556,7 +557,7 @@ object ClintExtensions {
         if (parentalControlsActive()) return
         c.list().accept(
             { list ->
-                val users = list.orEmpty().filter { !isBuiltIn(it) }
+                val users = list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn }
                 val live = users.filter { it.metaData.enabled || ExtensionInfo.isOnlyAppDisabled(it.metaData.disabledFlags) }.map { it.id }.toSet()
                 ProfileExtensions.snapshotDefault(appContext, live)
                 val target = ProfileExtensions.read(appContext, profileId) ?: emptySet()
@@ -597,7 +598,7 @@ object ClintExtensions {
         val c = controller ?: return
         c.list().accept(
             { list ->
-                list.orEmpty().filter { !isBuiltIn(it) }.forEach { ext ->
+                list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn }.forEach { ext ->
                     val appDisabled = ext.metaData.disabledFlags and WebExtension.DisabledFlags.APP != 0
                     val want = ext.id in shortcutDisabled
                     if (want == appDisabled) return@forEach
