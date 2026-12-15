@@ -80,6 +80,37 @@ object ClintExtensions {
     private var actionVersion by mutableIntStateOf(0)
     var installsInFlight by mutableIntStateOf(0)
         private set
+
+    /** Visible diagnostic for the APK-bundled uBlock Origin registration.
+     * state: "pending" | "ok" | "failed"; detail carries the raw error so a
+     * failure is never silent. Persisted so it survives process death. */
+    data class AdBlockerStatus(val state: String, val detail: String, val atMs: Long)
+
+    var adBlockerStatus by mutableStateOf(AdBlockerStatus("pending", "", 0L))
+        private set
+
+    fun setAdBlockerStatus(state: String, detail: String) {
+        val status = AdBlockerStatus(state, detail, System.currentTimeMillis())
+        adBlockerStatus = status
+        if (::appContext.isInitialized) {
+            runCatching {
+                PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                    .putString("adblocker_status_state", status.state)
+                    .putString("adblocker_status_detail", status.detail)
+                    .putLong("adblocker_status_at", status.atMs)
+                    .apply()
+            }
+        }
+    }
+
+    private fun loadAdBlockerStatus(prefs: android.content.SharedPreferences) {
+        val state = prefs.getString("adblocker_status_state", null) ?: return
+        adBlockerStatus = AdBlockerStatus(
+            state,
+            prefs.getString("adblocker_status_detail", "").orEmpty(),
+            prefs.getLong("adblocker_status_at", 0L)
+        )
+    }
     private var unsignedPromptAt = 0L
     private var unsignedRestored = false
     private var autoUpdateScheduled = false
@@ -113,6 +144,7 @@ object ClintExtensions {
         buttonPinned = prefs.getBoolean(BUTTON_PINNED_PREF, false)
         autoUpdate = prefs[ExtensionPrefs.AUTO_UPDATE]
         autoUpdateWifiOnly = prefs[ExtensionPrefs.AUTO_UPDATE_WIFI_ONLY]
+        loadAdBlockerStatus(prefs)
         val c = runtime.webExtensionController
         controller = c
         c.setPromptDelegate(promptDelegate)
@@ -872,6 +904,13 @@ object ClintExtensions {
         dismissModal(ExtensionModal.Permission(p))
     }
 
+    // Built-in extensions ship inside the APK; the user never chose to
+    // install them, so a permission prompt at startup can only hang
+    // ensureBuiltIn forever (modal queued before any host is visible).
+    // Always auto-allow them, never enqueue a prompt.
+    private fun isAutoAllowedBuiltIn(extension: WebExtension): Boolean =
+        extension.id == BUILT_IN_ID || extension.id == PinnedUblockConfig.ID
+
     private val promptDelegate = object : WebExtensionController.PromptDelegate {
         override fun onInstallPromptRequest(
             extension: WebExtension,
@@ -879,6 +918,9 @@ object ClintExtensions {
             origins: Array<String>,
             dataCollectionPermissions: Array<String>
         ): GeckoResult<WebExtension.PermissionPromptResponse>? {
+            if (isAutoAllowedBuiltIn(extension)) {
+                return GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, true, true))
+            }
             val result = GeckoResult<WebExtension.PermissionPromptResponse>()
             enqueue(ExtensionPrompt.Install(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
             return result
@@ -890,6 +932,7 @@ object ClintExtensions {
             newOrigins: Array<String>,
             newDataCollectionPermissions: Array<String>
         ): GeckoResult<AllowOrDeny>? {
+            if (isAutoAllowedBuiltIn(extension)) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             if (extension.id == silentUpdateId) return GeckoResult.fromValue(AllowOrDeny.DENY)
             val result = GeckoResult<AllowOrDeny>()
             enqueue(ExtensionPrompt.Update(extension, newPermissions.toList(), newOrigins.toList(), newDataCollectionPermissions.toList(), result))
@@ -902,6 +945,7 @@ object ClintExtensions {
             origins: Array<String>,
             dataCollectionPermissions: Array<String>
         ): GeckoResult<AllowOrDeny>? {
+            if (isAutoAllowedBuiltIn(extension)) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             val result = GeckoResult<AllowOrDeny>()
             enqueue(ExtensionPrompt.Optional(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
             return result

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jhaiian.clint.R
+import com.jhaiian.clint.browser.webview.ClintGecko
 import com.jhaiian.clint.settings.common.RowDivider
 import com.jhaiian.clint.settings.common.SettingsSection
 import com.jhaiian.clint.ui.ClintDialog
@@ -159,6 +160,9 @@ fun ExtensionsScreen(
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { AutoUpdateCard() }
+                    if (extensions.none { it.id == PinnedUblockConfig.ID }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { AdBlockerStatusCard() }
+                    }
                     if (extensions.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,6 +329,75 @@ private fun AutoUpdateCard() {
                 onClick = { ClintExtensions.setAutoUpdateOnWifiOnly(!ClintExtensions.autoUpdateWifiOnly) },
                 trailing = { ClintSwitch(checked = ClintExtensions.autoUpdateWifiOnly) }
             )
+        }
+    }
+}
+
+@Composable
+private fun AdBlockerStatusCard() {
+    val colors = LocalClintColors.current
+    val status = ClintExtensions.adBlockerStatus
+    SettingsSection(colors.cardBackground, bottomSpacing = 0.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Text(
+                stringResource(R.string.ext_adblocker_title),
+                color = colors.onSurface,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                when (status.state) {
+                    "ok" -> stringResource(R.string.ext_adblocker_ok)
+                    "failed" -> stringResource(R.string.ext_adblocker_failed)
+                    else -> stringResource(R.string.ext_adblocker_pending)
+                },
+                color = colors.secondaryText,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            if (status.detail.isNotBlank()) {
+                Text(
+                    status.detail,
+                    color = colors.secondaryText,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            if (status.atMs > 0L) {
+                Text(
+                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(status.atMs)),
+                    color = colors.secondaryText,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            if (status.state != "pending") {
+                Row(
+                    Modifier
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.primary)
+                        .clickable { ClintGecko.retryEnsureBuiltInAdBlocker() }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        stringResource(R.string.ext_adblocker_retry),
+                        color = colors.onPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
         }
     }
 }

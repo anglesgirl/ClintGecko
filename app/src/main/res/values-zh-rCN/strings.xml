@@ -2375,6 +2375,11 @@
     <string name="ext_empty_title">还没有扩展</string>
     <string name="ext_empty_message">浏览 Firefox 附加组件商店，或打开 .xpi 文件来添加您的第一个扩展。</string>
     <string name="ext_empty_filtered">没有符合此筛选条件的扩展。</string>
+    <string name="ext_adblocker_title">内置广告拦截（uBlock Origin）</string>
+    <string name="ext_adblocker_pending">正在注册内置 uBlock Origin…如果一直没完成，下面会显示卡在哪一步。</string>
+    <string name="ext_adblocker_ok">已注册，但还没出现在下面的列表里。点重试再注册一次。</string>
+    <string name="ext_adblocker_failed">注册失败。原始报错在下面，反馈时请截图这一段。</string>
+    <string name="ext_adblocker_retry">重试注册</string>
     <string name="ext_version_fmt">v%1$s</string>
     <string name="ext_by_fmt">作者：%1$s</string>
     <string name="ext_risk_low">低权限</string>

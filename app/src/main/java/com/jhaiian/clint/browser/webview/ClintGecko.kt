@@ -212,22 +212,30 @@ object ClintGecko {
         ignoreErrors { ExtensionBackup.applyPending(appContext) }
         ignoreErrors { CookieBackup.applyPending(appContext) }
         runtimeRef = GeckoRuntime.create(appContext, settings)
-        disableTelemetry()
-        applyFindColors()
-        applyFontSize(appContext)
-        applyForceZoom(appContext)
-        applyColorFilter(appContext)
-        ClintTranslations.applyPrefs(appContext)
-        SecureDns.apply(appContext)
-        PrivacyPrefs.applyGeckoPrefs(appContext)
-        PerformancePrefs.applyGeckoPrefs(appContext)
-        applyTrackingProtection(appContext)
-        PrivacyGuard.onRuntimeReady(appContext)
-        ClintWebNotifications.install(appContext, runtime)
-        runtime.webExtensionController.setExtensionProcessDelegate(extensionProcessDelegate)
-        ClintExtensions.init(appContext, runtime)
-        installExtension()
-        ensureBuiltInAdBlocker()
+        // Each startup step is isolated: runtimeRef is already set, so a
+        // throwing step must not abort init and permanently skip the
+        // built-in extension registration below (no retry would ever run).
+        fun step(name: String, block: () -> Unit) {
+            runCatching(block).onFailure { Log.e(TAG, "init step failed: $name", it) }
+        }
+        step("disableTelemetry") { disableTelemetry() }
+        step("applyFindColors") { applyFindColors() }
+        step("applyFontSize") { applyFontSize(appContext) }
+        step("applyForceZoom") { applyForceZoom(appContext) }
+        step("applyColorFilter") { applyColorFilter(appContext) }
+        step("translations") { ClintTranslations.applyPrefs(appContext) }
+        step("secureDns") { SecureDns.apply(appContext) }
+        step("privacyPrefs") { PrivacyPrefs.applyGeckoPrefs(appContext) }
+        step("performancePrefs") { PerformancePrefs.applyGeckoPrefs(appContext) }
+        step("trackingProtection") { applyTrackingProtection(appContext) }
+        step("privacyGuard") { PrivacyGuard.onRuntimeReady(appContext) }
+        step("webNotifications") { ClintWebNotifications.install(appContext, runtime) }
+        step("extensionProcessDelegate") {
+            runtime.webExtensionController.setExtensionProcessDelegate(extensionProcessDelegate)
+        }
+        step("extensionsInit") { ClintExtensions.init(appContext, runtime) }
+        step("installExtension") { installExtension() }
+        step("ensureBuiltInAdBlocker") { ensureBuiltInAdBlocker() }
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
         io.execute {
             ignoreErrors { loadRuntime() }
@@ -317,46 +325,131 @@ object ClintGecko {
         )
     }
 
-    private fun ensureBuiltInAdBlocker() {
+    @Volatile private var adBlockerGeneration = 0
+    @Volatile private var adBlockerInFlight = false
+
+    /** Manual retry from the extensions screen status card. */
+    fun retryEnsureBuiltInAdBlocker() {
+        if (runtimeRef == null) {
+            ClintExtensions.setAdBlockerStatus("failed", "Gecko runtime not created yet")
+            return
+        }
+        ensureBuiltInAdBlocker(attempt = 0)
+    }
+
+    private fun describeError(error: Throwable?): String {
+        if (error == null) return "unknown error (null)"
+        val code = (error as? WebExtension.InstallException)?.code
+        val base = "${error.javaClass.name}: ${error.message ?: "(no message)"}"
+        return if (code != null) "$base (InstallException code=$code)" else base
+    }
+
+    private fun ensureBuiltInAdBlocker(attempt: Int = 0) {
+        if (adBlockerInFlight) return
+        adBlockerInFlight = true
+        val generation = ++adBlockerGeneration
         val controller = runtime.webExtensionController
-        controller.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID).accept(
-            { ext ->
-                if (ext == null || ext.id != ADBLOCK_ID || !ext.isBuiltIn || ext.metaData.version != PinnedUblockConfig.VERSION) {
-                    Log.e(TAG, "GeckoView did not return the expected built-in uBlock extension")
-                    return@accept
-                }
-                fun reportEnabled(extension: WebExtension) {
-                    ClintExtensions.refresh()
-                    if (!extension.metaData.enabled) {
-                        Log.e(TAG, "Bundled uBlock Origin remains disabled")
-                        return
-                    }
-                    runCatching { UnsignedExtensionStore.forget(appContext, ADBLOCK_ID) }
-                    Log.i(TAG, "Bundled uBlock Origin ${extension.metaData.version} is ready")
-                }
-                if (ext.metaData.enabled) {
-                    reportEnabled(ext)
-                } else {
-                    controller.enable(ext, WebExtensionController.EnableSource.APP).accept(
-                        { appEnabled ->
-                            val afterAppEnable = appEnabled ?: ext
-                            if (afterAppEnable.metaData.enabled) {
-                                reportEnabled(afterAppEnable)
-                            } else {
-                                controller.enable(afterAppEnable, WebExtensionController.EnableSource.USER).accept(
-                                    { userEnabled -> reportEnabled(userEnabled ?: afterAppEnable) },
-                                    { error -> Log.e(TAG, "Could not enable bundled uBlock Origin", error) }
-                                )
-                            }
-                        },
-                        { error -> Log.e(TAG, "Could not enable bundled uBlock Origin", error) }
-                    )
-                }
-            },
-            { error ->
-                Log.e(TAG, "Could not register APK-bundled uBlock Origin; it will retry next launch", error)
-            }
+        ClintExtensions.setAdBlockerStatus(
+            "pending",
+            "Registering built-in uBlock Origin ${PinnedUblockConfig.VERSION} (attempt ${attempt + 1})"
         )
+
+        fun fail(detail: String, error: Throwable? = null) {
+            if (generation != adBlockerGeneration) return
+            adBlockerInFlight = false
+            val full = if (error != null) "$detail — ${describeError(error)}" else detail
+            Log.e(TAG, "Built-in uBlock Origin failed: $full", error)
+            if (attempt == 0) {
+                ClintExtensions.setAdBlockerStatus("failed", "$full (retrying in 3s)")
+                main.postDelayed({ ensureBuiltInAdBlocker(attempt = 1) }, 3000L)
+            } else {
+                ClintExtensions.setAdBlockerStatus("failed", full)
+            }
+            ClintExtensions.refresh()
+        }
+
+        // Watchdog: a hung ensureBuiltIn (e.g. stuck behind a permission
+        // prompt) must surface as a visible failure, not silence.
+        main.postDelayed({
+            if (generation == adBlockerGeneration && adBlockerInFlight) {
+                fail("ensureBuiltIn did not return within 20s (possibly stuck on a permission prompt)")
+            }
+        }, 20_000L)
+
+        fun verifyListed(extension: WebExtension) {
+            controller.list().accept(
+                { list ->
+                    if (generation != adBlockerGeneration) return@accept
+                    val ids = list.orEmpty().map { it.id }
+                    if (ADBLOCK_ID in ids) {
+                        adBlockerInFlight = false
+                        runCatching { UnsignedExtensionStore.forget(appContext, ADBLOCK_ID) }
+                        ClintExtensions.setAdBlockerStatus(
+                            "ok",
+                            "uBlock Origin ${extension.metaData.version} registered and listed"
+                        )
+                        Log.i(TAG, "Bundled uBlock Origin ${extension.metaData.version} is ready")
+                        ClintExtensions.refresh()
+                    } else {
+                        fail("ensureBuiltIn succeeded but controller.list() has no $ADBLOCK_ID (listed: $ids)")
+                    }
+                },
+                { error -> fail("controller.list() verification failed", error) }
+            )
+        }
+
+        fun reportEnabled(extension: WebExtension) {
+            if (generation != adBlockerGeneration) return
+            if (!extension.metaData.enabled) {
+                fail(
+                    "Bundled uBlock Origin remains disabled " +
+                        "(disabledFlags=${extension.metaData.disabledFlags})"
+                )
+                return
+            }
+            verifyListed(extension)
+        }
+
+        runCatching {
+            controller.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID).accept(
+                { ext ->
+                    if (generation != adBlockerGeneration) return@accept
+                    if (ext == null || ext.id != ADBLOCK_ID || !ext.isBuiltIn ||
+                        ext.metaData.version != PinnedUblockConfig.VERSION
+                    ) {
+                        fail(
+                            "ensureBuiltIn returned unexpected extension: " +
+                                "id=${ext?.id} builtIn=${ext?.isBuiltIn} " +
+                                "version=${ext?.metaData?.version} " +
+                                "(expected $ADBLOCK_ID builtIn=true ${PinnedUblockConfig.VERSION})"
+                        )
+                        return@accept
+                    }
+                    if (ext.metaData.enabled) {
+                        reportEnabled(ext)
+                    } else {
+                        controller.enable(ext, WebExtensionController.EnableSource.APP).accept(
+                            { appEnabled ->
+                                val afterAppEnable = appEnabled ?: ext
+                                if (afterAppEnable.metaData.enabled) {
+                                    reportEnabled(afterAppEnable)
+                                } else {
+                                    controller.enable(
+                                        afterAppEnable,
+                                        WebExtensionController.EnableSource.USER
+                                    ).accept(
+                                        { userEnabled -> reportEnabled(userEnabled ?: afterAppEnable) },
+                                        { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
+                                    )
+                                }
+                            },
+                            { error -> fail("Could not enable bundled uBlock Origin (APP)", error) }
+                        )
+                    }
+                },
+                { error -> fail("ensureBuiltIn($ADBLOCK_URI, $ADBLOCK_ID) failed", error) }
+            )
+        }.onFailure { error -> fail("ensureBuiltIn threw synchronously", error) }
     }
 
     private val backgroundDelegate = object : WebExtension.MessageDelegate {
