@@ -159,6 +159,7 @@ fun ExtensionsScreen(
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { AutoUpdateCard() }
+                    item(span = { GridItemSpan(maxLineSpan) }) { BuiltInAdBlockerCard() }
                     if (extensions.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,6 +326,82 @@ private fun AutoUpdateCard() {
                 onClick = { ClintExtensions.setAutoUpdateOnWifiOnly(!ClintExtensions.autoUpdateWifiOnly) },
                 trailing = { ClintSwitch(checked = ClintExtensions.autoUpdateWifiOnly) }
             )
+        }
+    }
+}
+
+@Composable
+private fun BuiltInAdBlockerCard() {
+    val colors = LocalClintColors.current
+    val state = ClintExtensions.builtInAdBlockerState
+    val error = ClintExtensions.builtInAdBlockerError
+    val statusLabel = when (state) {
+        BuiltInAdBlockerState.INSTALLING -> stringResource(R.string.ext_builtin_adblock_installing)
+        BuiltInAdBlockerState.ACTIVE -> stringResource(R.string.ext_builtin_adblock_active)
+        BuiltInAdBlockerState.DISABLED -> stringResource(R.string.ext_builtin_adblock_disabled)
+        BuiltInAdBlockerState.FAILED -> stringResource(R.string.ext_builtin_adblock_failed)
+    }
+    val statusTint = when (state) {
+        BuiltInAdBlockerState.INSTALLING -> colors.primary
+        BuiltInAdBlockerState.ACTIVE -> Color(0xFF2FA866)
+        BuiltInAdBlockerState.DISABLED -> colors.secondaryText
+        BuiltInAdBlockerState.FAILED -> colors.colorError
+    }
+    val version = ClintExtensions.builtInAdBlockerVersion
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = colors.cardBackground,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
+            Icon(
+                Icons.Filled.Extension,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.padding(top = 2.dp).size(24.dp)
+            )
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.ext_builtin_adblock_title),
+                        color = colors.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatusPill(statusLabel, statusTint, dot = false)
+                }
+                Text(
+                    if (version.isNullOrBlank()) stringResource(R.string.ext_builtin_adblock_summary_unknown)
+                    else stringResource(R.string.ext_builtin_adblock_summary, version),
+                    color = colors.secondaryText,
+                    fontSize = 12.5.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    stringResource(R.string.ext_builtin_adblock_filters),
+                    color = colors.onSurface,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Text(
+                    stringResource(R.string.ext_builtin_adblock_protected),
+                    color = colors.secondaryText,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 5.dp)
+                )
+                if (state == BuiltInAdBlockerState.FAILED && !error.isNullOrBlank()) {
+                    Text(
+                        stringResource(R.string.ext_builtin_adblock_error_fmt, error),
+                        color = colors.colorError,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
+                }
+            }
         }
     }
 }

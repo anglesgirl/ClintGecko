@@ -160,6 +160,7 @@ class ClintWebView(
     private var lastFailedUrl: String? = null
     private var awaitingRealLoad = false
     private var homeShown = false
+    private var homeFirstContentfulPaintLogged = false
     val pageState = PageState()
     val progress: Int get() = pageState.progress
     var isSecure: Boolean = false
@@ -198,6 +199,15 @@ class ClintWebView(
         if (extensionAttached || destroyed) return
         extensionAttached = true
         session.webExtensionController.setMessageDelegate(ext, contentMessageDelegate, ClintGecko.CONTENT_APP)
+    }
+
+    fun onHomepageExtensionReady() {
+        if (destroyed || !homeShown || currentUrl != CLINT_HOME_URL || rawUrl != "about:blank") return
+        val extensionUrl = ClintGecko.homepageExtensionUrl() ?: return
+        ensureOpen()
+        rawUrl = extensionUrl
+        android.util.Log.i("ClintStartup", "stage=home_extension_replaced_fallback elapsed_ms=${ClintGecko.startupElapsedMs()}")
+        session.load(GeckoSession.Loader().uri(extensionUrl))
     }
 
     private val contentMessageDelegate = object : WebExtension.MessageDelegate {
@@ -442,6 +452,7 @@ class ClintWebView(
 
     private fun showHome(replace: Boolean = false) {
         homeShown = true
+        homeFirstContentfulPaintLogged = false
         pagePainted = false
         awaitingRealLoad = false
         currentUrl = CLINT_HOME_URL
@@ -449,6 +460,7 @@ class ClintWebView(
         lastFailedUrl = null
         ensureOpen()
         val extensionUrl = ClintGecko.homepageExtensionUrl()
+        android.util.Log.i("ClintStartup", "stage=home_route elapsed_ms=${ClintGecko.startupElapsedMs()} extension_available=${extensionUrl != null}")
         if (extensionUrl != null) {
             rawUrl = extensionUrl
             val loader = GeckoSession.Loader().uri(extensionUrl)
@@ -981,6 +993,9 @@ class ClintWebView(
             if (!isClintHomeUrl(currentUrl)) {
                 pagePainted = true
                 hideCover()
+            } else if (isHomepageExtensionPage && !homeFirstContentfulPaintLogged) {
+                homeFirstContentfulPaintLogged = true
+                android.util.Log.i("ClintStartup", "stage=home_first_contentful_paint elapsed_ms=${ClintGecko.startupElapsedMs()}")
             }
         }
 

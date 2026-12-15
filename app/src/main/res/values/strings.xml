@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Clint Gecko Home Test</string>
+    <string name="browser_starting_title">Starting browser</string>
+    <string name="browser_starting_summary">Preparing your browsing engine and local homepage…</string>
     <string name="clint_downloader_label">Clint Downloader</string>
     <string name="back">Back</string>
     <string name="forward">Forward</string>
@@ -2481,13 +2483,23 @@
     <string name="ext_check_updates">Check for updates</string>
     <string name="ext_auto_update_title">Auto-update extensions</string>
     <string name="ext_auto_update_summary">Install new versions in the background. Updates that ask for new permissions wait for your approval.</string>
+    <string name="ext_builtin_adblock_title">Built-in ad blocking</string>
+    <string name="ext_builtin_adblock_summary">uBlock Origin %1$s</string>
+    <string name="ext_builtin_adblock_summary_unknown">uBlock Origin · included in this test build</string>
+    <string name="ext_builtin_adblock_installing">Checking</string>
+    <string name="ext_builtin_adblock_active">Active</string>
+    <string name="ext_builtin_adblock_disabled">Not enabled</string>
+    <string name="ext_builtin_adblock_failed">Failed to load</string>
+    <string name="ext_builtin_adblock_filters">Default lists: EasyList, AdGuard Mobile Ads, AdGuard Chinese</string>
+    <string name="ext_builtin_adblock_protected">Built in; cannot be disabled or removed from the extension manager.</string>
+    <string name="ext_builtin_adblock_error_fmt">Diagnostic: %1$s</string>
     <string name="ext_auto_update_wifi_title">Update on Wi-Fi only</string>
     <string name="ext_auto_update_wifi_summary">Skip automatic updates on mobile data and metered networks</string>
     <string name="ext_filter_all">All</string>
     <string name="ext_filter_on">On</string>
     <string name="ext_filter_off">Off</string>
-    <string name="ext_empty_title">No extensions yet</string>
-    <string name="ext_empty_message">Browse the Firefox add-on store or open an .xpi file to add your first extension.</string>
+    <string name="ext_empty_title">No manageable extensions yet</string>
+    <string name="ext_empty_message">The built-in ad blocker is shown above. Install other extensions from Firefox Add-ons or an .xpi file.</string>
     <string name="ext_empty_filtered">No extensions match this filter.</string>
     <string name="ext_version_fmt">v%1$s</string>
     <string name="ext_by_fmt">by %1$s</string>

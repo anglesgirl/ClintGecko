@@ -75,6 +75,12 @@ object ClintExtensions {
         private set
     var busyIds by mutableStateOf<Set<String>>(emptySet())
         private set
+    var builtInAdBlockerState by mutableStateOf(BuiltInAdBlockerState.INSTALLING)
+        private set
+    var builtInAdBlockerVersion by mutableStateOf<String?>(null)
+        private set
+    var builtInAdBlockerError by mutableStateOf<String?>(null)
+        private set
     var modal by mutableStateOf<ExtensionModal?>(null)
         private set
     private var actionVersion by mutableIntStateOf(0)
@@ -119,6 +125,18 @@ object ClintExtensions {
         c.setAddonManagerDelegate(addonDelegate)
         reconcileShortcutDisabled()
         refresh()
+    }
+
+    fun updateBuiltInAdBlockerStatus(
+        state: BuiltInAdBlockerState,
+        version: String? = null,
+        error: String? = null
+    ) {
+        main.post {
+            builtInAdBlockerState = state
+            builtInAdBlockerVersion = version?.take(32)
+            builtInAdBlockerError = error?.replace(Regex("\\s+"), " ")?.take(120)
+        }
     }
 
     fun liveUuids(): Map<String, String> {
