@@ -84,39 +84,37 @@ jobs:
           test "${APKS[0]}" = app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
           stat -c '%n\t%s bytes' "${APKS[0]}"
 
-      - name: Verify uBlock and all three rule files are inside the APK
+      - name: Verify bundled signed uBlock XPI is inside the APK
         run: |
           python3 - <<'PY'
+          import hashlib
+          import io
           import json
           import zipfile
 
           apk = "app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk"
           expected_id = "uBlock0@raymondhill.net"
           expected_version = "1.75.0"
-          required = {
-              "assets/ublock-origin/manifest.json",
-              "assets/ublock-origin/assets/assets.json",
-              "assets/ublock-origin/assets/ublock/filters.min.txt",
-          }
+          expected_sha256 = "5b74415860456370644bd80f16125e865b0e6c356bb5dfcfb84069967eaa5287"
           with zipfile.ZipFile(apk) as archive:
               names = set(archive.namelist())
-              missing = required - names
-              if missing:
-                  raise SystemExit(f"APK is missing uBlock assets: {sorted(missing)}")
-              if any(name.startswith("assets/ublock-origin/") and name.endswith(".xpi") for name in names):
-                  raise SystemExit("The APK must contain the unpacked built-in extension, not an XPI installer")
-              manifest = json.loads(archive.read("assets/ublock-origin/manifest.json"))
+              if "assets/ublock-origin.xpi" not in names:
+                  raise SystemExit("APK is missing assets/ublock-origin.xpi")
+              xpi_bytes = archive.read("assets/ublock-origin.xpi")
+          digest = hashlib.sha256(xpi_bytes).hexdigest()
+          if digest != expected_sha256:
+              raise SystemExit(f"Bundled uBlock XPI hash mismatch: {digest}")
+          with zipfile.ZipFile(io.BytesIO(xpi_bytes)) as xpi:
+              manifest = json.loads(xpi.read("manifest.json"))
               addon_id = manifest["browser_specific_settings"]["gecko"]["id"]
               if addon_id != expected_id or manifest["version"] != expected_version:
-                  raise SystemExit(f"Unexpected built-in extension: {addon_id} {manifest['version']}")
-              assets = json.loads(archive.read("assets/ublock-origin/assets/assets.json"))
-              for key in ("easylist",):
-                  if key not in assets or assets[key].get("off") is True:
-                      raise SystemExit(f"Default filter list is missing or disabled: {key}")
-              for path in sorted(required):
-                  if path.endswith(".txt") and not archive.read(path).strip():
-                      raise SystemExit(f"Packaged local filter file is empty: {path}")
-          print("Verified bundled uBlock manifest, enabled list metadata, and local filters in the ARM64 APK")
+                  raise SystemExit(f"Unexpected bundled extension: {addon_id} {manifest['version']}")
+              assets = json.loads(xpi.read("assets/assets.json"))
+              if "easylist" not in assets or assets["easylist"].get("off") is True:
+                  raise SystemExit("Default filter list easylist is missing or disabled")
+              if not xpi.read("assets/ublock/filters.min.txt").strip():
+                  raise SystemExit("Packaged local filter file is empty")
+          print("Verified official signed uBlock Origin 1.75.0 XPI in the ARM64 APK")
           PY
 
       - name: Upload arm64 test APK

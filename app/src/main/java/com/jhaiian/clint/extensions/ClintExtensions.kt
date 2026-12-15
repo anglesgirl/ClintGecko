@@ -541,7 +541,7 @@ object ClintExtensions {
     }
 
     fun uninstall(info: ExtensionInfo) {
-        if (info.raw.isBuiltIn) return
+        if (info.raw.isBuiltIn || info.id == ClintGecko.ADBLOCK_ID) return
         requireParentalApproval(
             appContext.getString(R.string.parental_ext_uninstall_title, info.name),
             appContext.getString(R.string.parental_ext_uninstall_message),
@@ -589,7 +589,7 @@ object ClintExtensions {
         if (parentalControlsActive()) return
         c.list().accept(
             { list ->
-                val users = list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn }
+                val users = list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn && it.id != ClintGecko.ADBLOCK_ID }
                 val live = users.filter { it.metaData.enabled || ExtensionInfo.isOnlyAppDisabled(it.metaData.disabledFlags) }.map { it.id }.toSet()
                 ProfileExtensions.snapshotDefault(appContext, live)
                 val target = ProfileExtensions.read(appContext, profileId) ?: emptySet()
@@ -630,7 +630,7 @@ object ClintExtensions {
         val c = controller ?: return
         c.list().accept(
             { list ->
-                list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn }.forEach { ext ->
+                list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn && it.id != ClintGecko.ADBLOCK_ID }.forEach { ext ->
                     val appDisabled = ext.metaData.disabledFlags and WebExtension.DisabledFlags.APP != 0
                     val want = ext.id in shortcutDisabled
                     if (want == appDisabled) return@forEach

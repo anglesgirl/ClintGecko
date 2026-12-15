@@ -4,7 +4,7 @@ package com.jhaiian.clint.extensions
 internal object PinnedUblockConfig {
     const val ID = "uBlock0@raymondhill.net"
     const val VERSION = "1.75.0"
-    const val SHA256 = "92b5ab713f206c816c1953c03d18264eba68a15df3bb9711d9b27f9bb8ca9c76"
+    const val SHA256 = "5b74415860456370644bd80f16125e865b0e6c356bb5dfcfb84069967eaa5287"
 
     val DEFAULT_FILTER_LISTS = listOf("easylist")
 }

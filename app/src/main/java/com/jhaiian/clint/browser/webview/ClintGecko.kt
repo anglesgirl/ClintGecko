@@ -65,7 +65,7 @@ object ClintGecko {
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
     internal const val ADBLOCK_ID = PinnedUblockConfig.ID
-    private const val ADBLOCK_URI = "resource://android/assets/ublock-origin/"
+    private const val ADBLOCK_XPI_ASSET = "ublock-origin.xpi"
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
     private const val READY_TIMEOUT_MS = 8000L
@@ -351,7 +351,7 @@ object ClintGecko {
         val controller = runtime.webExtensionController
         ClintExtensions.setAdBlockerStatus(
             "pending",
-            "Registering built-in uBlock Origin ${PinnedUblockConfig.VERSION} (attempt ${attempt + 1})"
+            "Installing bundled uBlock Origin ${PinnedUblockConfig.VERSION} (attempt ${attempt + 1})"
         )
 
         fun fail(detail: String, error: Throwable? = null) {
@@ -372,7 +372,7 @@ object ClintGecko {
         // prompt) must surface as a visible failure, not silence.
         main.postDelayed({
             if (generation == adBlockerGeneration && adBlockerInFlight) {
-                fail("ensureBuiltIn did not return within 20s (possibly stuck on a permission prompt)")
+                fail("uBlock registration did not return within 20s (possibly stuck on a permission prompt)")
             }
         }, 20_000L)
 
@@ -391,7 +391,7 @@ object ClintGecko {
                         Log.i(TAG, "Bundled uBlock Origin ${extension.metaData.version} is ready")
                         ClintExtensions.refresh()
                     } else {
-                        fail("ensureBuiltIn succeeded but controller.list() has no $ADBLOCK_ID (listed: $ids)")
+                        fail("uBlock registration succeeded but controller.list() has no $ADBLOCK_ID (listed: $ids)")
                     }
                 },
                 { error -> fail("controller.list() verification failed", error) }
@@ -410,46 +410,78 @@ object ClintGecko {
             verifyListed(extension)
         }
 
+        // GeckoView built-in registration rejects extensions whose manifest
+        // carries "default_locale" (Mozilla bug 1764929: ensureBuiltIn fails
+        // with "Error: Extension is invalid"; confirmed on device with
+        // GeckoView 162). uBlock Origin's official manifest has that key, so
+        // install the official signed XPI through the normal install path
+        // instead, where default_locale is legal. List first so restarts do
+        // not reinstall over the user's settings.
+        fun installBundledXpi() {
+            if (generation != adBlockerGeneration) return
+            val staged = runCatching {
+                val target = java.io.File(
+                    appContext.filesDir,
+                    "ublock-origin-${PinnedUblockConfig.VERSION}.xpi"
+                )
+                appContext.assets.open(ADBLOCK_XPI_ASSET).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                target
+            }.getOrElse { error ->
+                fail("Could not stage bundled uBlock Origin XPI from assets", error)
+                return
+            }
+            runCatching {
+                controller.install(
+                    android.net.Uri.fromFile(staged).toString(),
+                    WebExtensionController.INSTALLATION_METHOD_MANAGER
+                ).accept(
+                    { ext ->
+                        if (generation != adBlockerGeneration) return@accept
+                        if (ext == null || ext.id != ADBLOCK_ID ||
+                            ext.metaData.version != PinnedUblockConfig.VERSION
+                        ) {
+                            fail(
+                                "XPI install returned unexpected extension: " +
+                                    "id=${ext?.id} version=${ext?.metaData?.version} " +
+                                    "(expected $ADBLOCK_ID ${PinnedUblockConfig.VERSION})"
+                            )
+                            return@accept
+                        }
+                        if (ext.metaData.enabled) {
+                            reportEnabled(ext)
+                        } else {
+                            controller.enable(ext, WebExtensionController.EnableSource.USER).accept(
+                                { enabled -> reportEnabled(enabled ?: ext) },
+                                { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
+                            )
+                        }
+                    },
+                    { error -> fail("install(bundled uBlock Origin XPI) failed", error) }
+                )
+            }.onFailure { error -> fail("install(bundled uBlock Origin XPI) threw synchronously", error) }
+        }
+
         runCatching {
-            controller.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID).accept(
-                { ext ->
+            controller.list().accept(
+                { list ->
                     if (generation != adBlockerGeneration) return@accept
-                    if (ext == null || ext.id != ADBLOCK_ID || !ext.isBuiltIn ||
-                        ext.metaData.version != PinnedUblockConfig.VERSION
-                    ) {
-                        fail(
-                            "ensureBuiltIn returned unexpected extension: " +
-                                "id=${ext?.id} builtIn=${ext?.isBuiltIn} " +
-                                "version=${ext?.metaData?.version} " +
-                                "(expected $ADBLOCK_ID builtIn=true ${PinnedUblockConfig.VERSION})"
-                        )
-                        return@accept
-                    }
-                    if (ext.metaData.enabled) {
-                        reportEnabled(ext)
-                    } else {
-                        controller.enable(ext, WebExtensionController.EnableSource.APP).accept(
-                            { appEnabled ->
-                                val afterAppEnable = appEnabled ?: ext
-                                if (afterAppEnable.metaData.enabled) {
-                                    reportEnabled(afterAppEnable)
-                                } else {
-                                    controller.enable(
-                                        afterAppEnable,
-                                        WebExtensionController.EnableSource.USER
-                                    ).accept(
-                                        { userEnabled -> reportEnabled(userEnabled ?: afterAppEnable) },
-                                        { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
-                                    )
-                                }
-                            },
-                            { error -> fail("Could not enable bundled uBlock Origin (APP)", error) }
+                    val existing = list.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
+                    when {
+                        existing == null -> installBundledXpi()
+                        existing.metaData.enabled -> reportEnabled(existing)
+                        else -> controller.enable(
+                            existing, WebExtensionController.EnableSource.USER
+                        ).accept(
+                            { enabled -> reportEnabled(enabled ?: existing) },
+                            { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
                         )
                     }
                 },
-                { error -> fail("ensureBuiltIn($ADBLOCK_URI, $ADBLOCK_ID) failed", error) }
+                { error -> fail("controller.list() before uBlock install failed", error) }
             )
-        }.onFailure { error -> fail("ensureBuiltIn threw synchronously", error) }
+        }.onFailure { error -> fail("uBlock registration threw synchronously", error) }
     }
 
     private val backgroundDelegate = object : WebExtension.MessageDelegate {
