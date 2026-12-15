@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.JavascriptInterface
 import com.jhaiian.clint.settings.sitepermissions.SitePermissionDatabase
 import com.jhaiian.clint.settings.sitepermissions.SitePermissionManager
@@ -58,8 +59,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object ClintGecko {
 
+    private const val TAG = "ClintGecko"
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
+    private const val ADBLOCK_ID = "clint-ublock@anglesya.win"
+    private const val ADBLOCK_URI = "resource://android/assets/clint-adblock/"
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
     private const val READY_TIMEOUT_MS = 8000L
@@ -221,6 +225,7 @@ object ClintGecko {
         runtime.webExtensionController.setExtensionProcessDelegate(extensionProcessDelegate)
         ClintExtensions.init(appContext, runtime)
         installExtension()
+        installBundledAdBlocker()
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
         io.execute {
             ignoreErrors { loadRuntime() }
@@ -307,6 +312,15 @@ object ClintGecko {
                 markReady()
             },
             { markReady() }
+        )
+    }
+
+    private fun installBundledAdBlocker() {
+        runtime.webExtensionController.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID).accept(
+            { extension ->
+                if (extension == null) Log.e(TAG, "Built-in ad blocker was not installed")
+            },
+            { error -> Log.e(TAG, "Failed to install built-in ad blocker", error) }
         )
     }
 

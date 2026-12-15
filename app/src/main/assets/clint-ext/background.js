@@ -11,6 +11,7 @@
   var EMPTY_CSS = "data:text/css;charset=utf-8,";
   var EMPTY_HTML = "data:text/html;charset=utf-8,";
   var FRESH_SECONDS = 604800;
+  var HOME_PAGE_URL = browser.runtime.getURL("home/index.html");
   var typeMap = {
     main_frame: "document", sub_frame: "sub_frame", stylesheet: "stylesheet", script: "script",
     image: "image", imageset: "image", font: "font", object: "object", object_subrequest: "object",
@@ -67,6 +68,10 @@
 
   function isHttp(u) {
     return u.indexOf("http://") === 0 || u.indexOf("https://") === 0;
+  }
+
+  function isLocalHomepage(u) {
+    return typeof u === "string" && u.split(/[?#]/, 1)[0] === HOME_PAGE_URL;
   }
 
   function isWeb(u) {
@@ -208,7 +213,8 @@
   function decide(d) {
     var homeGuard = guardHomeFetch(d);
     if (homeGuard.cancel) return homeGuard;
-    if (!bundled && d.type === "main_frame") return firstBundle.then(function () { return {}; });
+    // The local homepage does not depend on Clint's injected page-script bundle.
+    if (!bundled && d.type === "main_frame" && !isLocalHomepage(d.url)) return firstBundle.then(function () { return {}; });
     var ds = cfg.ds;
     if (!ds || !ds.on || d.tabId < 0 || d.type === "main_frame" || !isHttp(d.url)) return {};
     var pageHost = hostOf(pageUrlOf(d));
