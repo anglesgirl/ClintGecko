@@ -29,7 +29,7 @@
     { id: "7mmtv", name: "7MMTV", host: "7mmtv.sx", makeUrl: q => `https://7mmtv.sx/zh/searchall_search/all/${encodePath(q)}/1.html`, linkSelector: "a[href*='_content/']", cardSelector: ".video, .item, li, .thumbnail", detailPath: /^\/(?:[a-z]+\/)?[a-z_]+_content\/[0-9]+\/[^/]+\.html$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
     { id: "avple", name: "Avple", host: "avple.tv", makeUrl: q => `https://avple.tv/search?key=${encodeParam(q)}`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .video, .card", detailPath: /^\/video\/[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
     { id: "whos", name: "Whos.tv", host: "whos.tv", makeUrl: q => `https://whos.tv/result?search=${encodeParam(q)}`, linkSelector: "a[href*='/videos/']", cardSelector: ".video-item, .video, .card", detailPath: /^\/videos\/[^/]+\/?$/i, emptySelector: ".search-results .no-results, .search-results .no-result" },
-    { id: "javday", name: "JAVDAY", host: "javday.app", makeUrl: q => `https://javday.app/search/wd/${encodePath(q)}/`, linkSelector: "a.videoBox[href]", cardSelector: ".videoBox", detailPath: /^\/videos\/[^/]+\/?$/i, emptySelector: ".search-results .no-results" },
+    { id: "javday", name: "JAVDAY", host: "javday.app", makeUrl: q => `https://javday.app/search/wd/${encodePath(q)}/`, linkSelector: "a.videoBox[href], section.sectionContent .videoGroup a[href*='/videos/']", cardSelector: ".videoBox, .col-style, .video-wrapper", detailPath: /^\/videos\/[^/]+\/?$/i, emptySelector: ".search-results .no-results" },
     { id: "supjav", name: "SUPJAV", host: "supjav.com", makeUrl: q => `https://supjav.com/?s=${encodeParam(q)}`, linkSelector: ".post a.img[href], .post h3 a[href]", cardSelector: ".post", detailPath: /^\/(?:zh\/|en\/|ja\/)?[0-9]+\.html$/i, emptySelector: ".no-results" },
     { id: "javrate", name: "JavRate", host: "javrate.com", makeUrl: q => `https://www.javrate.com/search/a%E7%89%87/${encodePath(q.toLowerCase())}/?tab=movie`, linkSelector: ".mgn-item a.movie-card-link[href]", cardSelector: ".mgn-item", detailPath: /^\/movie\/detail\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/i, emptySelector: ".search-page .search-stats-detail" },
     { id: "rou_video", name: "ROU · 影片", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
@@ -271,6 +271,12 @@
       .map(element => element.textContent || "").join(" ").toLowerCase();
     if (emptyText && EMPTY_MARKERS.some(marker => emptyText.includes(marker))) {
       return { status: "EMPTY", items: [], message: "来源提示没有搜索结果。" };
+    }
+    const javdayResultsGroup = site.id === "javday"
+      ? documentPage.querySelector("section.sectionContent .videoGroup")
+      : null;
+    if (javdayResultsGroup && documentPage.querySelectorAll("section.sectionContent .videoGroup a[href*='/videos/']").length === 0) {
+      return { status: "EMPTY", items: [], message: "JAVDAY 当前搜索没有匹配结果。" };
     }
     const queryCode = normalizeCode(query);
     const found = new Map();
