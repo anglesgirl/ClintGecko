@@ -335,18 +335,18 @@ object ClintGecko {
                 val current = installed.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
                 when {
                     current == null -> restoreOrFetchRemoteAdBlocker()
-                    !current.isBuiltIn -> {
+                    !current.isBuiltIn && current.metaData.version == ADBLOCK_VERSION -> {
                         remoteAdBlockerInstallInFlight.set(false)
                         ClintExtensions.refresh()
                         Log.i(TAG, "Modified uBlock Origin is already installed")
                     }
                     else -> runtime.webExtensionController.uninstall(current).accept(
                         {
-                            Log.i(TAG, "Removed previous bundled uBlock Origin before remote installation")
+                            Log.i(TAG, "Removed previous uBlock Origin before pinned remote installation")
                             restoreOrFetchRemoteAdBlocker()
                         },
                         { error ->
-                            Log.w(TAG, "Could not remove previous bundled uBlock Origin; trying remote replacement", error)
+                            Log.w(TAG, "Could not remove previous uBlock Origin; trying remote replacement", error)
                             restoreOrFetchRemoteAdBlocker()
                         }
                     )
