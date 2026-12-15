@@ -152,8 +152,14 @@ android {
         }
     }
 
-    sourceSets.getByName("main").assets.apply {
-        srcDir(prepareBundledUblockAssets)
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            prepareBundledUblockAssets,
+            Sync::destinationDirectory
+        )
     }
 }
 
