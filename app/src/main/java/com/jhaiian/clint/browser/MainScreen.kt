@@ -52,7 +52,6 @@ import com.jhaiian.clint.tabs.TabMenuScreen
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -66,7 +65,6 @@ import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.activity.compose.BackHandler
 import com.jhaiian.clint.R
 import com.jhaiian.clint.ui.theme.LocalClintColors
 import android.content.Intent
@@ -127,7 +125,6 @@ import com.jhaiian.clint.ui.listscreen.ConfirmDialogHost
 internal fun MainScreen(activity: MainActivity, state: MainUiState) {
     val density = LocalDensity.current
     val colors = LocalClintColors.current
-    BackHandler(enabled = state.isBrowserStarting) {}
     var tabSwitcherOpen by remember { mutableStateOf(false) }
     val hideStatusBar = state.hideStatusBar
     val hideSystemNavigation = state.hideSystemNavigation
@@ -488,30 +485,6 @@ internal fun MainScreen(activity: MainActivity, state: MainUiState) {
         }
 
         ShortcutSplashOverlay(activity, state.shortcutSplash) { state.shortcutSplash = null }
-    }
-}
-
-@Composable
-internal fun BrowserStartupOverlay(state: MainUiState) {
-    if (!state.isBrowserStarting) return
-    val colors = LocalClintColors.current
-    Box(
-        modifier = Modifier.fillMaxSize().background(colors.surface).pointerInput(state.isBrowserStarting) {
-            awaitPointerEventScope {
-                while (true) awaitPointerEvent().changes.forEach { it.consume() }
-            }
-        },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(0.72f).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.browser_starting_title))
-            Text(stringResource(R.string.browser_starting_summary))
-        }
     }
 }
 

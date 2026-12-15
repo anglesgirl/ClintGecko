@@ -19,7 +19,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -29,9 +28,6 @@ import com.jhaiian.clint.util.ignoreErrors
 import kotlin.math.abs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -216,14 +212,6 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
 
     private var backPressedOnce = false
     private val backPressHandler = Handler(Looper.getMainLooper())
-    private var browserRuntimeStartupComplete = false
-    private var browserStartupSavedState: Bundle? = null
-    private var browserStartupIntent: Intent? = null
-    private var browserStartupRunnable: Runnable? = null
-    private var browserFirstFrameDrawn = false
-    private var browserFirstDrawListener: ViewTreeObserver.OnDrawListener? = null
-    private val browserStartupHandler = Handler(Looper.getMainLooper())
-    private val pendingBrowserIntents = mutableListOf<Intent>()
 
     internal var filePathCallback: ValueCallback<Array<Uri>>? = null
     internal var cameraImageUri: Uri? = null
@@ -337,62 +325,6 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
             return
         }
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
-        uiState.toolbarLayout = ToolbarCustomizationStore.read(prefs)
-        updateTabBarPositions()
-        tabManager.framelessShortcutIds = ShortcutStore.framelessIds(this)
-        uiState.isBrowserStarting = true
-        applySystemUiVisibility()
-
-        setContent {
-            ClintComposeTheme {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    MainScreen(activity = this@MainActivity, state = uiState)
-                    overlayContent?.invoke()
-                    ExtensionHost()
-                    ClintSnackbarHost(hostState = snackbarHostState)
-                    BrowserStartupOverlay(state = uiState)
-                }
-            }
-        }
-
-        browserStartupSavedState = savedInstanceState
-        browserStartupIntent = Intent(intent)
-        scheduleBrowserStartupAfterFirstDraw()
-    }
-
-    private fun scheduleBrowserStartupAfterFirstDraw() {
-        if (browserFirstFrameDrawn || browserFirstDrawListener != null || isFinishing || isDestroyed) return
-        val decor = window.decorView
-        lateinit var listener: ViewTreeObserver.OnDrawListener
-        listener = ViewTreeObserver.OnDrawListener {
-            if (browserFirstFrameDrawn) return@OnDrawListener
-            browserFirstFrameDrawn = true
-            browserFirstDrawListener = null
-            decor.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(listener)
-            browserStartupHandler.post { scheduleBrowserStartup() }
-        }
-        browserFirstDrawListener = listener
-        decor.viewTreeObserver.addOnDrawListener(listener)
-        decor.invalidate()
-    }
-
-    private fun scheduleBrowserStartup() {
-        if (!browserFirstFrameDrawn || browserRuntimeStartupComplete || browserStartupRunnable != null || isFinishing || isDestroyed) return
-        val startup = Runnable {
-            browserStartupRunnable = null
-            if (browserRuntimeStartupComplete || isFinishing || isDestroyed) return@Runnable
-            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@Runnable
-            val savedState = browserStartupSavedState
-            val launchIntent = browserStartupIntent ?: Intent(intent)
-            browserStartupSavedState = null
-            browserStartupIntent = null
-            initializeBrowserAfterFirstFrame(savedState, launchIntent)
-        }
-        browserStartupRunnable = startup
-        browserStartupHandler.post(startup)
-    }
-
-    private fun initializeBrowserAfterFirstFrame(savedInstanceState: Bundle?, launchIntent: Intent) {
         ClintGecko.init(this)
         BrowserHosts.register(this)
         ClintGecko.pushConfig()
@@ -403,9 +335,22 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
         updateMediaCaptureEnabledState()
         updateHomeButtonState()
         updateStripUrlSchemeState()
+        uiState.toolbarLayout = ToolbarCustomizationStore.read(prefs)
+        updateTabBarPositions()
         setupTranslations()
+        tabManager.framelessShortcutIds = ShortcutStore.framelessIds(this)
         ShortcutPinner.migrateLaunchIntents(this)
         ShortcutSurfaces.refresh(this)
+        applySystemUiVisibility()
+
+        setContent {
+            ClintComposeTheme {
+                MainScreen(activity = this, state = uiState)
+                overlayContent?.invoke()
+                ExtensionHost()
+                ClintSnackbarHost(hostState = snackbarHostState)
+            }
+        }
 
         ClintDownloadManager.createNotificationChannel(this)
         ClintDownloadManager.init(this)
@@ -434,31 +379,30 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
         if (webAppId != null) {
             applyShortcutFrameless(webAppId)
             val launched = savedInstanceState == null
-            openOrResumeShortcutTab(webAppId, null, launchIntent.getStringExtra(EXTRA_SHORTCUT_TARGET_URL)?.takeIf { launched }, launched)
+            openOrResumeShortcutTab(webAppId, null, intent.getStringExtra(EXTRA_SHORTCUT_TARGET_URL)?.takeIf { launched }, launched)
             setupBackPressedDispatcher()
-            completeBrowserStartup()
             return
         }
         if (savedInstanceState == null && PrivacyPrefs.closesTabsOnExit(prefs)) discardSavedTabs()
         IncognitoNotification.closeTabsHandler = closeIncognitoTabsHandler
         if (savedInstanceState == null) ProfileWiper.purgeTemporary(this, synchronous = true)
-        val refreshLinkTarget = RefreshLinkTarget.from(launchIntent)
-        val shortcutId = launchIntent.getStringExtra(EXTRA_SHORTCUT_ID)
-        val searchAction = searchActionFrom(launchIntent)
+        val refreshLinkTarget = RefreshLinkTarget.from(intent)
+        val shortcutId = intent.getStringExtra(EXTRA_SHORTCUT_ID)
+        val searchAction = searchActionFrom(intent)
         applyShortcutFrameless(shortcutId)
         if (refreshLinkTarget != null) {
             setIntent(Intent())
             restoreTabs()
             startRefreshLinkSession(refreshLinkTarget)
         } else if (shortcutId != null) {
-            val fallbackUrl = getUrlFromIntent(launchIntent)
-            val targetUrl = launchIntent.getStringExtra(EXTRA_SHORTCUT_TARGET_URL)
+            val fallbackUrl = getUrlFromIntent(intent)
+            val targetUrl = intent.getStringExtra(EXTRA_SHORTCUT_TARGET_URL)
             setIntent(Intent())
             restoreTabs()
             openOrResumeShortcutTab(shortcutId, fallbackUrl, targetUrl)
         } else {
-            val intentUrl = getUrlFromIntent(launchIntent)
-            val newTabIncognito = newTabModeFrom(launchIntent)
+            val intentUrl = getUrlFromIntent(intent)
+            val newTabIncognito = newTabModeFrom(intent)
             setIntent(Intent())
             if (newTabIncognito != null) {
                 restoreTabs()
@@ -477,31 +421,10 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
         }
         searchAction?.let(::runSearchAction)
         setupBackPressedDispatcher()
-        completeBrowserStartup()
-    }
-
-    private fun completeBrowserStartup() {
-        browserRuntimeStartupComplete = true
-        uiState.isBrowserStarting = false
-        pendingBrowserIntents.toList().forEach(::handleBrowserIntent)
-        pendingBrowserIntents.clear()
-        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-            tabManager.activeTab?.webView?.onResume()
-            onBrowserResumed()
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (!browserRuntimeStartupComplete) {
-            pendingBrowserIntents += Intent(intent)
-            scheduleBrowserStartup()
-            return
-        }
-        handleBrowserIntent(intent)
-    }
-
-    private fun handleBrowserIntent(intent: Intent) {
         val mediaTabId = intent.getStringExtra(MediaPlaybackService.EXTRA_TAB_ID)
         if (mediaTabId != null) {
             if (!isWebApp) setIntent(Intent())
@@ -567,14 +490,6 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
     override fun onResume() {
         super.onResume()
         if (isFinishing) return
-        if (!browserRuntimeStartupComplete) {
-            scheduleBrowserStartup()
-            return
-        }
-        onBrowserResumed()
-    }
-
-    private fun onBrowserResumed() {
         BrowserHosts.bringToFront(this)
         refreshActiveShortcut()
         setupExtensions()
@@ -625,7 +540,7 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
     override fun onStart() {
         super.onStart()
         ClintGecko.main.removeCallbacks(deepBackgroundTrim)
-        if (browserRuntimeStartupComplete) tabManager.activeTab?.webView?.onResume()
+        tabManager.activeTab?.webView?.onResume()
     }
 
     override fun onUserLeaveHint() {
@@ -641,20 +556,17 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
     override fun onStop() {
         super.onStop()
         if (isInPictureInPictureMode || uiState.video.inPip) scheduleVideoPipDismissCheck()
-        if (browserRuntimeStartupComplete) {
-            recordBrowsingMode()
-            if (isFinishing && PrivacyPrefs.closesTabsOnExit(prefs)) {
-                discardSavedTabsAsync()
-            } else {
-                saveTabs()
-            }
-            tabManager.activeTab?.webView?.onBackground()
+        recordBrowsingMode()
+        if (isFinishing && PrivacyPrefs.closesTabsOnExit(prefs)) {
+            discardSavedTabsAsync()
+        } else {
+            saveTabs()
         }
+        tabManager.activeTab?.webView?.onBackground()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (!browserRuntimeStartupComplete) return
         when {
             level >= TRIM_MEMORY_MODERATE_LEVEL -> {
                 trimBackgroundTabs(0)
@@ -678,18 +590,11 @@ open class MainActivity : ClintActivity(), OverlayHostActivity, SnackbarHostActi
     }
 
     override fun onSystemThemeChanged() {
-        if (!browserRuntimeStartupComplete) return
         applyWebDarkModeToAllTabs()
         if (::swipeRefreshView.isInitialized) updateSwipeRefreshColors(uiState.isIncognito)
     }
 
     override fun onDestroy() {
-        browserStartupRunnable?.let { browserStartupHandler.removeCallbacks(it) }
-        browserStartupRunnable = null
-        browserFirstDrawListener?.let { listener ->
-            window.decorView.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(listener)
-        }
-        browserFirstDrawListener = null
         ClintGecko.main.removeCallbacks(deepBackgroundTrim)
         if (isFinishing && !isWebApp) ProfileWiper.purgeTemporary(this, synchronous = false)
         releaseVideoPipReceiver()

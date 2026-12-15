@@ -47,7 +47,6 @@ import com.jhaiian.clint.browser.find.FIND_MATCH_RGB
 import com.jhaiian.clint.browser.home.CLINT_HOME_URL
 import com.jhaiian.clint.crash.GeckoCrashService
 import com.jhaiian.clint.customtheme.resolveThemeChrome
-import com.jhaiian.clint.extensions.BuiltInAdBlockerState
 import com.jhaiian.clint.extensions.ClintExtensions
 import com.jhaiian.clint.privacy.PrivacyGuard
 import com.jhaiian.clint.privacy.PrivacyPrefs
@@ -89,11 +88,7 @@ object ClintGecko {
 
     private lateinit var appContext: Context
     private var runtimeRef: GeckoRuntime? = null
-    private var startupStartedAtElapsed = 0L
     val runtime: GeckoRuntime get() = runtimeRef!!
-
-    fun startupElapsedMs(): Long? = startupStartedAtElapsed.takeIf { it > 0L }
-        ?.let { SystemClock.elapsedRealtime() - it }
 
     val main = Handler(Looper.getMainLooper())
     val io: ExecutorService = idlePool(3)
@@ -199,7 +194,6 @@ object ClintGecko {
 
     fun init(context: Context) {
         if (runtimeRef != null) return
-        startupStartedAtElapsed = SystemClock.elapsedRealtime()
         appContext = context.applicationContext
         val startupPrefs = PreferenceManager.getDefaultSharedPreferences(appContext)
         val aboutConfigEnabled = startupPrefs.getBoolean("about_config_enabled", false)
@@ -215,10 +209,7 @@ object ClintGecko {
             .build()
         ignoreErrors { ExtensionBackup.applyPending(appContext) }
         ignoreErrors { CookieBackup.applyPending(appContext) }
-        val runtimeCreateStartedAt = SystemClock.elapsedRealtime()
         runtimeRef = GeckoRuntime.create(appContext, settings)
-        Log.i(TAG, "startup stage=runtime_create duration_ms=${SystemClock.elapsedRealtime() - runtimeCreateStartedAt}")
-        ignoreErrors { runtime.warmUp() }
         disableTelemetry()
         applyFindColors()
         applyFontSize(appContext)
@@ -233,7 +224,6 @@ object ClintGecko {
         ClintWebNotifications.install(appContext, runtime)
         runtime.webExtensionController.setExtensionProcessDelegate(extensionProcessDelegate)
         ClintExtensions.init(appContext, runtime)
-        Log.i(TAG, "startup stage=runtime_configured elapsed_ms=${SystemClock.elapsedRealtime() - startupStartedAtElapsed}")
         installExtension()
         installBundledAdBlocker()
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
@@ -307,7 +297,6 @@ object ClintGecko {
     private fun markReady() {
         if (isReady) return
         isReady = true
-        Log.i(TAG, "startup stage=browser_ready elapsed_ms=${SystemClock.elapsedRealtime() - startupStartedAtElapsed}")
         val list = synchronized(waiters) { ArrayList(waiters).also { waiters.clear() } }
         list.forEach { it() }
     }
@@ -318,43 +307,20 @@ object ClintGecko {
                 if (ext != null) {
                     extension = ext
                     ext.setMessageDelegate(backgroundDelegate, BG_APP)
-                    val liveViews = synchronized(views) { views.values.mapNotNull { it.get() } }
-                    liveViews.forEach { it.attachExtension(ext) }
-                    main.post { liveViews.forEach { it.onHomepageExtensionReady() } }
-                    Log.i(TAG, "startup stage=homepage_extension_installed elapsed_ms=${SystemClock.elapsedRealtime() - startupStartedAtElapsed}")
-                } else {
-                    Log.e(TAG, "Bundled homepage extension returned no extension")
+                    synchronized(views) { views.values.toList() }.forEach { it.get()?.attachExtension(ext) }
                 }
                 markReady()
             },
-            { error ->
-                Log.e(TAG, "Failed to install bundled homepage extension", error)
-                markReady()
-            }
+            { markReady() }
         )
     }
 
     private fun installBundledAdBlocker() {
-        ClintExtensions.updateBuiltInAdBlockerStatus(BuiltInAdBlockerState.INSTALLING)
         runtime.webExtensionController.ensureBuiltIn(ADBLOCK_URI, ADBLOCK_ID).accept(
             { extension ->
-                if (extension == null) {
-                    val detail = "GeckoView returned no extension"
-                    Log.e(TAG, "Built-in ad blocker was not installed: $detail")
-                    ClintExtensions.updateBuiltInAdBlockerStatus(BuiltInAdBlockerState.FAILED, error = detail)
-                } else {
-                    val version = runCatching { extension.metaData.version }.getOrNull()
-                    val enabled = runCatching { extension.metaData.enabled }.getOrDefault(false)
-                    val state = if (enabled) BuiltInAdBlockerState.ACTIVE else BuiltInAdBlockerState.DISABLED
-                    ClintExtensions.updateBuiltInAdBlockerStatus(state, version = version)
-                    Log.i(TAG, "startup stage=adblocker_${state.name.lowercase()} version=${version ?: "unknown"} elapsed_ms=${SystemClock.elapsedRealtime() - startupStartedAtElapsed}")
-                }
+                if (extension == null) Log.e(TAG, "Built-in ad blocker was not installed")
             },
-            { error ->
-                val detail = error?.message?.takeIf { it.isNotBlank() } ?: error?.javaClass?.simpleName ?: "Unknown error"
-                Log.e(TAG, "Failed to install built-in ad blocker", error)
-                ClintExtensions.updateBuiltInAdBlockerStatus(BuiltInAdBlockerState.FAILED, error = detail)
-            }
+            { error -> Log.e(TAG, "Failed to install built-in ad blocker", error) }
         )
     }
 

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Clint Gecko Home Test</string>
-    <string name="browser_starting_title">正在启动浏览器</string>
-    <string name="browser_starting_summary">正在准备浏览器内核和本地首页…</string>
     <string name="clint_downloader_label">Clint 下载器</string>
     <string name="back">返回</string>
     <string name="forward">前进</string>
@@ -2369,23 +2367,13 @@
     <string name="ext_check_updates">检查更新</string>
     <string name="ext_auto_update_title">自动更新扩展</string>
     <string name="ext_auto_update_summary">在后台安装新版本。需要新权限的更新会等待你批准后再安装。</string>
-    <string name="ext_builtin_adblock_title">内置广告拦截</string>
-    <string name="ext_builtin_adblock_summary">uBlock Origin %1$s</string>
-    <string name="ext_builtin_adblock_summary_unknown">uBlock Origin · 已包含在此测试版中</string>
-    <string name="ext_builtin_adblock_installing">正在检查</string>
-    <string name="ext_builtin_adblock_active">已启用</string>
-    <string name="ext_builtin_adblock_disabled">未启用</string>
-    <string name="ext_builtin_adblock_failed">加载失败</string>
-    <string name="ext_builtin_adblock_filters">默认列表：EasyList、AdGuard Mobile Ads、AdGuard Chinese</string>
-    <string name="ext_builtin_adblock_protected">这是受保护的内置扩展，不受配置文件启停规则影响，不能在扩展管理页关闭或移除。</string>
-    <string name="ext_builtin_adblock_error_fmt">诊断信息：%1$s</string>
     <string name="ext_auto_update_wifi_title">仅在 Wi-Fi 下更新</string>
     <string name="ext_auto_update_wifi_summary">使用移动数据或按流量计费的网络时，不自动更新</string>
     <string name="ext_filter_all">全部</string>
     <string name="ext_filter_on">已开启</string>
     <string name="ext_filter_off">已关闭</string>
-    <string name="ext_empty_title">还没有可管理的扩展</string>
-    <string name="ext_empty_message">内置广告拦截器显示在上方；也可以从 Firefox 附加组件商店或 .xpi 文件安装其他扩展。</string>
+    <string name="ext_empty_title">还没有扩展</string>
+    <string name="ext_empty_message">浏览 Firefox 附加组件商店，或打开 .xpi 文件来添加您的第一个扩展。</string>
     <string name="ext_empty_filtered">没有符合此筛选条件的扩展。</string>
     <string name="ext_version_fmt">v%1$s</string>
     <string name="ext_by_fmt">作者：%1$s</string>

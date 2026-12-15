@@ -13,6 +13,7 @@ import com.jhaiian.clint.crash.CrashHandler
 import com.jhaiian.clint.media.MediaPlaybackController
 import com.jhaiian.clint.util.LocaleHelper
 import com.jhaiian.clint.ui.theme.SystemDarkState
+import com.jhaiian.clint.util.ignoreErrors
 import com.jhaiian.clint.util.loadMeasurementSystemPreference
 import java.lang.ref.WeakReference
 import com.jhaiian.clint.settings.datasaver.DataSaverMode
@@ -48,6 +49,9 @@ class ClintApplication : Application() {
         DownloadsWidgetUpdater.install(this)
         MediaPlaybackController.init(this)
         ClintDownloadManager.init(this)
+        if (isForegroundLaunch() && PreferenceManager.getDefaultSharedPreferences(this).getBoolean("setup_complete", false)) {
+            ignoreErrors { ClintGecko.init(this) }
+        }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {
@@ -73,6 +77,11 @@ class ClintApplication : Application() {
         super.onTrimMemory(level)
         if (mainProcess) ClintGecko.trimMemory(level)
     }
+
+    private fun isForegroundLaunch(): Boolean = runCatching {
+        ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance ==
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }.getOrDefault(false)
 
     private fun isMainProcess(): Boolean {
         val name = if (Build.VERSION.SDK_INT >= 28) {

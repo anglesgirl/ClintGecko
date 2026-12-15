@@ -6,8 +6,6 @@ enum class ExtensionRisk { LOW, MEDIUM, HIGH }
 
 enum class ExtensionStatus { ON, OFF, BLOCKED, SOFT_BLOCKED, UNSIGNED, INCOMPATIBLE }
 
-enum class BuiltInAdBlockerState { INSTALLING, ACTIVE, DISABLED, FAILED }
-
 class ExtensionInfo(
     val raw: WebExtension,
     val id: String,
