@@ -1,6 +1,5 @@
 package com.jhaiian.clint.browser.home.discovery
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -13,30 +12,26 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import androidx.preference.PreferenceManager
+import com.jhaiian.clint.browser.webview.ClintGecko
+import com.jhaiian.clint.browser.webview.ClintWebView
+import com.jhaiian.clint.browser.webview.ClintWebViewClient
+import com.jhaiian.clint.mediacapture.MediaCaptureStore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /** Standalone native discovery surface. The host app owns navigation and opens returned URLs. */
 class HomeDiscoveryActivity : AppCompatActivity() {
@@ -77,16 +72,14 @@ class HomeDiscoveryActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var list: RecyclerView
     private lateinit var refreshButton: Button
-    private var webView: WebView? = null
+    private var releaseWebView: ClintWebView? = null
+    private var releaseCaptureTabId: String? = null
+    private var releaseScrapeActive = false
     private var generation = 0
     private var page = 0
     private var releasePageTimeout: Runnable? = null
     private val releaseItems = mutableListOf<ReleaseItem>()
     private val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
-
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
-        .followRedirects(false).followSslRedirects(false).build()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -194,65 +187,70 @@ class HomeDiscoveryActivity : AppCompatActivity() {
         } else startReleaseScrape()
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     private fun startReleaseScrape() {
         val token = ++generation
         page = 0
         releaseItems.clear()
+        releaseScrapeActive = true
         list.adapter = null
-        destroyWebView()
+        destroyGeckoView()
         progress.visibility = View.VISIBLE
         refreshButton.isEnabled = false
         status.text = "正在载入 JavTrailers 页面…"
-        val wv = WebView(this)
-        webView = wv
-        wv.settings.javaScriptEnabled = true
-        wv.settings.domStorageEnabled = true
-        wv.settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-        CookieManager.getInstance().setAcceptCookie(true)
-        wv.alpha = 0f
-        root.addView(wv, FrameLayout.LayoutParams(1, 1))
-        wv.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) {
-                if (token != generation || webView !== view) return
-                if (!isJavTrailersVideosPage(url.orEmpty())) {
-                    finishReleaseScrape(token, "页面跳转到非新片列表地址，已停止提取。")
-                    return
-                }
-                status.text = "第 $page 页：等待页面渲染…"
-                main.postDelayed({
-                    if (token != generation) return@postDelayed
-                    status.text = "第 $page 页：启用“本日新片”筛选…"
-                    view?.evaluateJavascript(
-                        "(function(){var sw=document.getElementById('flexSwitchCheckDefault');if(sw&&!sw.checked)sw.click();})()", null
-                    )
-                    main.postDelayed({ if (token == generation) extractReleasePage(view, token) }, 3000)
-                }, 5000)
-            }
-
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                if (token != generation || view == null || request == null) return true
-                if (!request.isForMainFrame) return false
-                if (!isAllowedJavTrailersUrl(request.url.toString())) {
-                    finishReleaseScrape(token, "页面跳转到非 JavTrailers 域名，已停止提取。")
-                    return true
-                }
-                return false
-            }
-
-            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
-                super.onReceivedError(view, request, error)
-                if (token == generation && request?.isForMainFrame == true) finishReleaseScrape(token, "网页加载失败：${error?.description ?: "网络错误"}")
-            }
-
-            override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
-                super.onReceivedHttpError(view, request, errorResponse)
-                if (token == generation && request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
-                    finishReleaseScrape(token, "网页返回 HTTP ${errorResponse?.statusCode}，可稍后刷新重试。")
-                }
-            }
+        val view = ClintWebView(this, isPrivate = true).apply {
+            alpha = 0f
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isFocusable = false
+            isFocusableInTouchMode = false
         }
+        val tabId = "home-discovery-${System.identityHashCode(view)}"
+        view.navigationRequestGuard = { requestedUrl, _ ->
+            val allowed = requestedUrl == "about:blank" || isJavTrailersVideosPage(requestedUrl)
+            if (!allowed) main.post {
+                finishReleaseScrape(token, "页面跳转到非 JavTrailers 新片列表地址，已停止提取。")
+            }
+            allowed
+        }
+        view.webViewClient = ClintWebViewClient(
+            prefs = PreferenceManager.getDefaultSharedPreferences(this),
+            isActive = { true },
+            onPageFinishedCallback = { url -> onReleasePageFinished(view, url, token) },
+            getTabId = { tabId },
+            isIncognito = { true },
+            onLeaveLinkScope = { url -> !isJavTrailersVideosPage(url) }
+        )
+        releaseWebView = view
+        releaseCaptureTabId = tabId
+        root.addView(view, LinearLayout.LayoutParams(dp(1), dp(1)))
         loadReleasePage(1, token)
+    }
+
+    private fun onReleasePageFinished(view: ClintWebView, url: String, token: Int) {
+        if (token != generation || !releaseScrapeActive || releaseWebView !== view) return
+        if (!isJavTrailersVideosPage(url)) {
+            finishReleaseScrape(token, "页面地址不是 JavTrailers 新片列表，已停止提取。")
+            return
+        }
+        val expectedPage = page
+        status.text = "第 $expectedPage 页：等待页面渲染…"
+        main.postDelayed({
+            if (token != generation || !releaseScrapeActive || releaseWebView !== view || page != expectedPage) return@postDelayed
+            status.text = "第 $expectedPage 页：启用“本日新片”筛选…"
+            view.evaluateJavascript("(function(){var sw=document.getElementById('flexSwitchCheckDefault');if(sw&&!sw.checked)sw.click();return true;})()") { result ->
+                main.post {
+                    if (token != generation || !releaseScrapeActive || releaseWebView !== view || page != expectedPage) return@post
+                    if (result == null || result == "null") {
+                        finishReleaseScrape(token, "无法读取新片页面内容，请稍后重试。")
+                    } else {
+                        main.postDelayed({
+                            if (token == generation && releaseScrapeActive && releaseWebView === view && page == expectedPage) {
+                                extractReleasePage(view, token)
+                            }
+                        }, 1500)
+                    }
+                }
+            }
+        }, 1500)
     }
 
     private fun loadReleasePage(next: Int, token: Int) {
@@ -266,29 +264,34 @@ class HomeDiscoveryActivity : AppCompatActivity() {
         releasePageTimeout = timeout
         main.postDelayed(timeout, 45_000)
         val url = if (next == 1) JAVTRAILERS else "$JAVTRAILERS?page=$next"
-        webView?.loadUrl(url)
+        releaseWebView?.loadUrl(url)
     }
 
-    private fun extractReleasePage(view: WebView?, token: Int) {
+    private fun extractReleasePage(view: ClintWebView, token: Int) {
+        val expectedPage = page
         status.text = "第 $page 页：提取列表…"
-        val js = """(function(){var items=[];document.querySelectorAll('section.videos-list .video-link').forEach(function(link){var href=link.getAttribute('href')||'';var img=link.querySelector('.video-image');var titleEl=link.querySelector('.vid-title');var dateEl=link.querySelector('small.text-muted');var alt=img?(img.getAttribute('alt')||''):'';var code=alt.replace(/ jav${'$'}/i,'').trim().toUpperCase();var src=img?(img.getAttribute('src')||''):'';var thumb=src.startsWith('data:')?(img.getAttribute('data-src')||''):src;thumb=thumb.replace('ps.jpg','pl.jpg');if(href)items.push({url:new URL(href,location.origin).href,thumb:thumb,title:titleEl?titleEl.textContent.trim():'',date:dateEl?dateEl.textContent.trim():'',code:code});});return JSON.stringify(items);})()"""
-        view?.evaluateJavascript(js) { raw ->
-            if (token != generation) return@evaluateJavascript
-            val json = runCatching { JSONTokener(raw ?: "\"[]\"").nextValue() as? String ?: "[]" }.getOrDefault("[]")
-            val parsed = runCatching {
-                val array = JSONArray(json)
-                (0 until array.length()).mapNotNull { i ->
-                    val o = array.getJSONObject(i)
-                    val url = o.optString("url")
-                    if (!isAllowedJavTrailersUrl(url)) null else ReleaseItem(url, o.optString("thumb"), o.optString("title"), o.optString("date"), o.optString("code"))
+        val js = """(function(){var items=[];document.querySelectorAll('section.videos-list .video-link').forEach(function(link){var href=link.getAttribute('href')||'';var img=link.querySelector('.video-image');var titleEl=link.querySelector('.vid-title');var dateEl=link.querySelector('small.text-muted');var alt=img?(img.getAttribute('alt')||''):'';var code=alt.replace(/ jav${'$'}/i,'').trim().toUpperCase();var src=img?(img.getAttribute('src')||''):'';var thumb=src.startsWith('data:')?(img.getAttribute('data-src')||''):src;thumb=thumb.replace('ps.jpg','pl.jpg');if(href)items.push({url:new URL(href,location.origin).href,thumb:thumb,title:titleEl?titleEl.textContent.trim():'',date:dateEl?dateEl.textContent.trim():'',code:code});});return items;})()"""
+        view.evaluateJavascript(js) { value ->
+            main.post {
+                if (token != generation || !releaseScrapeActive || releaseWebView !== view || page != expectedPage) return@post
+                val parsed = runCatching {
+                    val array = JSONArray(value ?: error("evaluation returned no data"))
+                    (0 until array.length()).mapNotNull { i ->
+                        val o = array.getJSONObject(i)
+                        val url = o.optString("url")
+                        if (!isAllowedJavTrailersUrl(url)) null else ReleaseItem(url, o.optString("thumb"), o.optString("title"), o.optString("date"), o.optString("code"))
+                    }
+                }.getOrElse {
+                    finishReleaseScrape(token, "无法解析新片页面内容，请稍后重试。")
+                    return@post
                 }
-            }.getOrDefault(emptyList())
-            val now = System.currentTimeMillis()
-            val recent = parsed.filter { item -> isWithinThreeDays(item.date, now) }
-            releaseItems.addAll(recent)
-            val lastIsRecent = parsed.lastOrNull()?.let { isWithinThreeDays(it.date, now) } == true
-            if (lastIsRecent && page < MAX_PAGES && parsed.isNotEmpty()) loadReleasePage(page + 1, token)
-            else finishReleaseScrape(token, null)
+                val now = System.currentTimeMillis()
+                val recent = parsed.filter { item -> isWithinThreeDays(item.date, now) }
+                releaseItems.addAll(recent)
+                val lastIsRecent = parsed.lastOrNull()?.let { isWithinThreeDays(it.date, now) } == true
+                if (lastIsRecent && page < MAX_PAGES && parsed.isNotEmpty()) loadReleasePage(page + 1, token)
+                else finishReleaseScrape(token, null)
+            }
         }
     }
 
@@ -321,12 +324,13 @@ class HomeDiscoveryActivity : AppCompatActivity() {
     }
 
     private fun finishReleaseScrape(token: Int, error: String?) {
-        if (token != generation || isFinishing || isDestroyed) return
+        if (token != generation || !releaseScrapeActive || isFinishing || isDestroyed) return
+        releaseScrapeActive = false
         releasePageTimeout?.let { main.removeCallbacks(it) }
         releasePageTimeout = null
         progress.visibility = View.GONE
         refreshButton.isEnabled = true
-        destroyWebView()
+        destroyGeckoView()
         val distinct = releaseItems.distinctBy { it.url }
         if (distinct.isNotEmpty()) {
             saveReleaseCache(distinct)
@@ -342,41 +346,48 @@ class HomeDiscoveryActivity : AppCompatActivity() {
         list.adapter = RowsAdapter(items)
     }
 
-    private fun destroyWebView() {
-        webView?.let { wv ->
-            (wv.parent as? ViewGroup)?.removeView(wv)
-            wv.stopLoading(); wv.loadUrl("about:blank"); wv.destroy()
-        }
-        webView = null
+    private fun destroyGeckoView() {
+        val view = releaseWebView
+        releaseWebView = null
+        releaseCaptureTabId?.let { MediaCaptureStore.removeTab(it) }
+        releaseCaptureTabId = null
+        if (view != null) (view.parent as? ViewGroup)?.removeView(view)
+        runCatching { view?.stopLoading() }
+        runCatching { view?.destroy() }
     }
 
     private fun requestText(url: String, cookie: String = ""): String {
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
-            if (cookie.isNotBlank()) header("Cookie", cookie)
-        }.build()
-        val allowedRoot = request.url.host.removePrefix("www.")
-        var currentRequest = request
-        var redirects = 0
-        while (redirects <= MAX_REDIRECTS) {
-            val response = http.newCall(currentRequest).execute()
-            if (response.isRedirect) {
-                val target = response.header("Location")?.let { response.request.url.resolve(it) }
-                response.close()
-                if (target == null) error("来源返回了无效的跳转地址")
-                if (redirects >= MAX_REDIRECTS) error("来源跳转次数过多")
-                if (!isSameSiteUrl(target.toString(), allowedRoot)) error("来源跳转到不支持的域名")
-                currentRequest = currentRequest.newBuilder().url(target).get().build()
-                redirects++
-                continue
-            }
-            return response.use {
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                val body = response.body ?: return@use ""
-                if (body.contentLength() > MAX_DISCOVERY_HTML_BYTES) error("来源页面超过解析上限")
-                body.string()
+        if (!isSafeHttpUrl(url)) error("来源网址无效")
+        val initialHost = Uri.parse(url).host?.lowercase(Locale.ROOT)?.removePrefix("www.")
+            ?: error("来源网址缺少主机名")
+        if (!isSameSiteUrl(url, initialHost)) error("来源网址不在允许的站点域名")
+        val response = try {
+            ClintGecko.fetchHomepageHtmlBlocking(
+                rawUrl = url,
+                allowedRoot = initialHost,
+                cookie = cookie,
+                userAgent = USER_AGENT,
+                maxBytes = MAX_DISCOVERY_HTML_BYTES.toInt(),
+                maxRedirects = MAX_REDIRECTS,
+                timeoutMs = 25000L
+            )
+        } catch (e: Exception) {
+            val reason = e.message.orEmpty()
+            when {
+                reason.endsWith("redirect-blocked") -> error("来源跳转到不支持的域名，已阻止请求")
+                reason.endsWith("redirect-limit") -> error("来源跳转次数过多，已停止请求")
+                reason.endsWith("too-large") -> error("来源页面超过解析上限")
+                reason.endsWith("request-policy") -> error("Gecko 请求未通过来源校验，已停止解析")
+                else -> throw e
             }
         }
-        error("来源跳转次数过多")
+        if (!isSameSiteUrl(response.finalUrl, initialHost)) error("来源跳转到不支持的域名，已停止请求")
+        if (response.status !in 200..299) error("来源返回 HTTP ${response.status}")
+        if (response.contentType.isNotBlank() && !response.contentType.contains("html", ignoreCase = true)) {
+            error("来源未返回 HTML 页面")
+        }
+        if (response.html.isBlank()) error("来源没有返回页面内容")
+        return response.html
     }
 
     private fun isSameSiteUrl(raw: String, rootHost: String): Boolean {
@@ -622,8 +633,9 @@ class HomeDiscoveryActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         generation++
+        releaseScrapeActive = false
         main.removeCallbacksAndMessages(null)
-        destroyWebView()
+        destroyGeckoView()
         worker.shutdownNow()
         super.onDestroy()
     }

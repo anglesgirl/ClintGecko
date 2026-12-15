@@ -25,6 +25,9 @@
   var MIN_CAPTURE_BYTES = 24;
   var MAX_PENDING_CAPTURES = 512;
   var pendingCaptures = new Map();
+  var pendingHomeFetches = new Map();
+  var homeFetchRequests = new Map();
+  var activeHomeFetches = new Map();
   var lightTypes = { main_frame: 1, sub_frame: 1, image: 1, imageset: 1, media: 1 };
   var staticTypes = { image: 1, imageset: 1, font: 1 };
   var secondLevel = { co: 1, com: 1, org: 1, net: 1, gov: 1, edu: 1, ac: 1, or: 1, ne: 1, go: 1, gob: 1, mil: 1 };
@@ -72,6 +75,63 @@
 
   function parse(u) {
     try { return new URL(u); } catch (e) { return null; }
+  }
+
+  function requestKey(raw) {
+    var u = parse(raw);
+    if (!u || !isHttp(u.href)) return "";
+    u.hash = "";
+    return u.href;
+  }
+
+  function homeHostAllowed(host, state) {
+    host = (host || "").toLowerCase();
+    if (host === state.root || host.endsWith("." + state.root)) return true;
+    return !!state.rou && (host === "rou.video" || host.endsWith(".rou.video") || /^rouv[a-z][0-9]+\.xyz$/.test(host));
+  }
+
+  function homeUrlAllowed(raw, state) {
+    var u = parse(raw);
+    if (!u || !isHttp(u.href) || u.username || u.password) return false;
+    if ((u.protocol === "https:" && u.port && u.port !== "443") ||
+        (u.protocol === "http:" && u.port && u.port !== "80")) return false;
+    return homeHostAllowed(u.hostname, state);
+  }
+
+  function homeFetchForRequest(d) {
+    var state = homeFetchRequests.get(d.requestId);
+    if (state || d.tabId >= 0) return state || null;
+    var key = requestKey(d.url);
+    var queue = key && pendingHomeFetches.get(key);
+    if (!queue || !queue.length) return null;
+    state = queue.shift();
+    if (!queue.length) pendingHomeFetches.delete(key);
+    homeFetchRequests.set(d.requestId, state);
+    state.requestIds.add(d.requestId);
+    return state;
+  }
+
+  function guardHomeFetch(d) {
+    if (d.tabId >= 0) return {};
+    var state = homeFetchForRequest(d);
+    if (!state) return {};
+    if (!homeUrlAllowed(d.url, state)) {
+      state.redirectBlocked = true;
+      return { cancel: true };
+    }
+    if (state.redirects > state.maxRedirects) {
+      state.redirectLimit = true;
+      return { cancel: true };
+    }
+    state.seenRequest = true;
+    return {};
+  }
+
+  function clearHomeFetchRequest(requestId) {
+    var state = homeFetchRequests.get(requestId);
+    if (!state) return;
+    homeFetchRequests.delete(requestId);
+    state.requestIds.delete(requestId);
   }
 
   function hostOf(u) {
@@ -146,6 +206,8 @@
   }
 
   function decide(d) {
+    var homeGuard = guardHomeFetch(d);
+    if (homeGuard.cancel) return homeGuard;
     if (!bundled && d.type === "main_frame") return firstBundle.then(function () { return {}; });
     var ds = cfg.ds;
     if (!ds || !ds.on || d.tabId < 0 || d.type === "main_frame" || !isHttp(d.url)) return {};
@@ -251,6 +313,144 @@
       out = list.map(function (c) { return c.name + "=" + c.value; }).join("; ");
     } catch (e) {}
     port.postMessage({ k: "cookiesRes", id: m.id, cookie: out });
+  }
+
+  function removePendingHomeFetch(state) {
+    var key = requestKey(state.url);
+    var queue = key && pendingHomeFetches.get(key);
+    if (!queue) return;
+    var index = queue.indexOf(state);
+    if (index >= 0) queue.splice(index, 1);
+    if (!queue.length) pendingHomeFetches.delete(key);
+  }
+
+  function postHomeFetchResult(result) {
+    if (!port) return;
+    try { port.postMessage(result); } catch (e) {}
+  }
+
+  function setHeader(headers, name, value) {
+    var lower = name.toLowerCase();
+    var found = false;
+    for (var i = headers.length - 1; i >= 0; i--) {
+      if (headers[i].name.toLowerCase() === lower) {
+        if (!found) {
+          headers[i].value = value;
+          found = true;
+        } else headers.splice(i, 1);
+      }
+    }
+    if (!found) headers.push({ name: name, value: value });
+  }
+
+  async function homeFetch(m) {
+    var id = Number(m.id);
+    var url = typeof m.url === "string" ? m.url : "";
+    var root = typeof m.root === "string" ? m.root.toLowerCase().replace(/^www\./, "") : "";
+    var state = {
+      id: id,
+      url: url,
+      root: root,
+      rou: m.rou === true,
+      cookie: typeof m.cookie === "string" ? m.cookie : "",
+      userAgent: typeof m.userAgent === "string" ? m.userAgent : "",
+      maxBytes: Math.max(1024, Math.min(Number(m.maxBytes) || 0, 4 * 1024 * 1024)),
+      maxRedirects: Math.max(0, Math.min(Number(m.maxRedirects) || 0, 5)),
+      redirects: 0,
+      requestIds: new Set(),
+      controller: new AbortController(),
+      timedOut: false,
+      redirectBlocked: false,
+      redirectLimit: false,
+      tooLarge: false,
+      seenRequest: false
+    };
+    if (!Number.isInteger(id) || id <= 0 || !root || root.length > 253 ||
+        !/^[a-z0-9.-]+$/.test(root) || !homeUrlAllowed(url, state) ||
+        state.cookie.length > 4096 || /[\r\n\u0000]/.test(state.cookie) ||
+        state.userAgent.length > 512 || /[\r\n\u0000]/.test(state.userAgent)) {
+      postHomeFetchResult({ k: "homeFetchRes", id: id, ok: false, error: "invalid" });
+      return;
+    }
+    var timeoutMs = Math.max(1000, Math.min(Number(m.timeoutMs) || 20000, 45000));
+    var key = requestKey(url);
+    if (!key) {
+      postHomeFetchResult({ k: "homeFetchRes", id: id, ok: false, error: "invalid" });
+      return;
+    }
+    var queue = pendingHomeFetches.get(key) || [];
+    queue.push(state);
+    pendingHomeFetches.set(key, queue);
+    activeHomeFetches.set(id, state);
+    var timer = setTimeout(function () {
+      state.timedOut = true;
+      try { state.controller.abort(); } catch (e) {}
+    }, timeoutMs);
+    try {
+      var response = await fetch(url, {
+        method: "GET",
+        headers: { "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" },
+        credentials: "omit",
+        redirect: "follow",
+        cache: "no-store",
+        signal: state.controller.signal
+      });
+      if (!state.seenRequest || !homeUrlAllowed(response.url || url, state)) {
+        throw new Error("request-policy");
+      }
+      var reader = response.body && response.body.getReader ? response.body.getReader() : null;
+      var chunks = [];
+      var total = 0;
+      if (reader) {
+        while (true) {
+          var part = await reader.read();
+          if (part.done) break;
+          total += part.value ? part.value.byteLength : 0;
+          if (total > state.maxBytes) {
+            state.tooLarge = true;
+            try { await reader.cancel(); } catch (e) {}
+            throw new Error("too-large");
+          }
+          if (part.value) chunks.push(part.value);
+        }
+      } else {
+        var buffer = await response.arrayBuffer();
+        total = buffer.byteLength;
+        if (total > state.maxBytes) {
+          state.tooLarge = true;
+          throw new Error("too-large");
+        }
+        chunks.push(new Uint8Array(buffer));
+      }
+      var all = new Uint8Array(total);
+      var offset = 0;
+      chunks.forEach(function (chunk) { all.set(chunk, offset); offset += chunk.byteLength; });
+      var charset = /charset\s*=\s*["']?([^;\s"']+)/i.exec(response.headers.get("content-type") || "");
+      var decoder;
+      try { decoder = new TextDecoder(charset ? charset[1] : "utf-8"); }
+      catch (e) { decoder = new TextDecoder("utf-8"); }
+      postHomeFetchResult({
+        k: "homeFetchRes", id: id, ok: true, status: response.status,
+        url: response.url || url, contentType: response.headers.get("content-type") || "",
+        html: decoder.decode(all)
+      });
+    } catch (e) {
+      var error = state.timedOut ? "timeout" : state.redirectBlocked ? "redirect-blocked" :
+        state.redirectLimit ? "redirect-limit" : state.tooLarge ? "too-large" :
+        e && e.message === "request-policy" ? "request-policy" : "network";
+      postHomeFetchResult({ k: "homeFetchRes", id: id, ok: false, error: error });
+    } finally {
+      clearTimeout(timer);
+      removePendingHomeFetch(state);
+      activeHomeFetches.delete(id);
+      Array.from(state.requestIds).forEach(clearHomeFetchRequest);
+    }
+  }
+
+  function cancelHomeFetch(m) {
+    var state = activeHomeFetches.get(Number(m.id));
+    if (!state) return;
+    try { state.controller.abort(); } catch (e) {}
   }
 
   function ckUrl(c) {
@@ -378,6 +578,10 @@
       }
     } else if (m.k === "cookies") {
       cookiesFor(m);
+    } else if (m.k === "homeFetch") {
+      homeFetch(m);
+    } else if (m.k === "homeFetchCancel") {
+      cancelHomeFetch(m);
     } else if (m.k === "ck") {
       cookieOp(m);
     } else if (m.k === "unsigned") {
@@ -424,9 +628,19 @@
   browser.webRequest.onBeforeSendHeaders.addListener(function (d) {
     var dnt = cfg.dnt && isWeb(d.url);
     var save = wantsSaveData(d);
-    if (!dnt && !save) return {};
+    var homeFetchState = homeFetchForRequest(d);
+    var addHomeHeaders = !!(homeFetchState && (homeFetchState.cookie || homeFetchState.userAgent));
+    if (!dnt && !save && !addHomeHeaders) return {};
     var headers = d.requestHeaders || [];
     var changed = false;
+    if (homeFetchState && homeFetchState.userAgent) {
+      setHeader(headers, "User-Agent", homeFetchState.userAgent);
+      changed = true;
+    }
+    if (homeFetchState && homeFetchState.cookie) {
+      setHeader(headers, "Cookie", homeFetchState.cookie);
+      changed = true;
+    }
     if (dnt && !hasHeader(headers, "DNT")) { headers.push({ name: "DNT", value: "1" }); changed = true; }
     if (save && !hasHeader(headers, "Save-Data")) { headers.push({ name: "Save-Data", value: "on" }); changed = true; }
     return changed ? { requestHeaders: headers } : {};
@@ -482,8 +696,17 @@
   }, { urls: ["<all_urls>"] }, ["requestHeaders"]);
 
   browser.webRequest.onHeadersReceived.addListener(settleCapture, { urls: ["<all_urls>"] }, ["responseHeaders"]);
-  browser.webRequest.onCompleted.addListener(settleCapture, { urls: ["<all_urls>"] }, ["responseHeaders"]);
+  browser.webRequest.onCompleted.addListener(function (d) {
+    clearHomeFetchRequest(d.requestId);
+    settleCapture(d);
+  }, { urls: ["<all_urls>"] }, ["responseHeaders"]);
   browser.webRequest.onErrorOccurred.addListener(function (d) {
     pendingCaptures.delete(d.requestId);
+    clearHomeFetchRequest(d.requestId);
+  }, { urls: ["<all_urls>"] });
+
+  browser.webRequest.onBeforeRedirect.addListener(function (d) {
+    var state = homeFetchRequests.get(d.requestId);
+    if (state && d.tabId < 0) state.redirects++;
   }, { urls: ["<all_urls>"] });
 })();

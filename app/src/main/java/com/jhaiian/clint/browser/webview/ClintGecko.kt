@@ -22,6 +22,8 @@ import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
+import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
@@ -52,6 +54,7 @@ import com.jhaiian.clint.settings.datasaver.DataSaverSiteException
 import com.jhaiian.clint.translation.ClintTranslations
 import com.jhaiian.clint.ui.theme.ThemeMode
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 object ClintGecko {
 
@@ -372,7 +375,7 @@ object ClintGecko {
                 flushUnsignedQueue()
                 ClintExtensions.onBridgeReady()
             }
-            "unsignedRes", "syncOk", "cookiesRes", "ckRes" -> rpc.resolve(msg.optInt("id"), msg)
+            "unsignedRes", "syncOk", "cookiesRes", "ckRes", "homeFetchRes" -> rpc.resolve(msg.optInt("id"), msg)
             "bundleOk" -> {
                 if (msg.optInt("seq") >= synchronized(this) { bundleSeq }) {
                     bundleInFlight = false
@@ -721,6 +724,96 @@ object ClintGecko {
         if (!storeId.isNullOrEmpty()) msg.put("storeId", storeId)
         payload?.keys()?.forEach { key -> msg.put(key, payload.get(key)) }
         postToBackground(msg)
+    }
+
+    data class HomepageFetchResponse(val status: Int, val finalUrl: String, val contentType: String, val html: String)
+
+    fun fetchHomepageHtmlBlocking(
+        rawUrl: String,
+        allowedRoot: String,
+        allowRouHostFamily: Boolean = false,
+        cookie: String = "",
+        userAgent: String,
+        maxBytes: Int,
+        maxRedirects: Int = 5,
+        timeoutMs: Long = 25000L
+    ): HomepageFetchResponse {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "Gecko homepage fetch cannot block the main thread" }
+        val url = rawUrl.toHttpUrlOrNull() ?: throw IOException("Invalid URL")
+        val root = allowedRoot.trim().lowercase().removePrefix("www.")
+        val host = url.host.lowercase()
+        val allowedHost = (host == root || host.endsWith(".$root")) || (allowRouHostFamily &&
+            (host == "rou.video" || host.endsWith(".rou.video") || Regex("^rouv[a-z][0-9]+\\.xyz$").matches(host)))
+        if ((url.scheme != "https" && url.scheme != "http") || !allowedHost ||
+            url.username.isNotEmpty() || url.password.isNotEmpty() ||
+            (url.scheme == "https" && url.port != 443) || (url.scheme == "http" && url.port != 80)) {
+            throw IOException("URL is outside the trusted homepage source")
+        }
+        if (root.isBlank() || root.length > 253 || !root.matches(Regex("[a-z0-9.-]+"))) {
+            throw IOException("Invalid trusted homepage host")
+        }
+        if (cookie.length > 4096 || cookie.any { it == '\r' || it == '\n' || it.code == 0 }) {
+            throw IOException("Invalid homepage request header")
+        }
+        if (userAgent.length > 512 || userAgent.any { it == '\r' || it == '\n' || it.code == 0 }) {
+            throw IOException("Invalid homepage user agent")
+        }
+
+        val boundedTimeout = timeoutMs.coerceIn(1000L, 45000L)
+        val latch = CountDownLatch(1)
+        val requestIdRef = AtomicInteger(0)
+        var reply: JSONObject? = null
+        val id = rpc.open(boundedTimeout + 2500L) { response ->
+            if (response == null) {
+                val activeId = requestIdRef.get()
+                if (activeId > 0) postToBackground(JSONObject().put("k", "homeFetchCancel").put("id", activeId))
+            }
+            reply = response
+            latch.countDown()
+        }
+        requestIdRef.set(id)
+        postToBackground(JSONObject()
+            .put("k", "homeFetch")
+            .put("id", id)
+            .put("url", rawUrl)
+            .put("root", root)
+            .put("rou", allowRouHostFamily)
+            .put("cookie", cookie)
+            .put("userAgent", userAgent)
+            .put("maxBytes", maxBytes.coerceIn(1024, 4 * 1024 * 1024))
+            .put("maxRedirects", maxRedirects.coerceIn(0, 5))
+            .put("timeoutMs", boundedTimeout))
+
+        try {
+            if (!latch.await(boundedTimeout + 3500L, TimeUnit.MILLISECONDS)) {
+                postToBackground(JSONObject().put("k", "homeFetchCancel").put("id", id))
+                rpc.resolve(id, null)
+                throw SocketTimeoutException("Gecko fetch timed out")
+            }
+        } catch (e: InterruptedException) {
+            postToBackground(JSONObject().put("k", "homeFetchCancel").put("id", id))
+            rpc.resolve(id, null)
+            Thread.currentThread().interrupt()
+            throw e
+        }
+        val result = reply ?: throw SocketTimeoutException("Gecko fetch timed out")
+        if (!result.optBoolean("ok")) {
+            val error = result.optString("error", "network")
+            if (error == "timeout") throw SocketTimeoutException("Gecko fetch timed out")
+            throw IOException("Gecko fetch failed: $error")
+        }
+        val finalUrl = result.optString("url", rawUrl)
+        val finalParsed = finalUrl.toHttpUrlOrNull()
+        val finalHost = finalParsed?.host?.lowercase().orEmpty()
+        val finalAllowed = finalParsed != null &&
+            (finalHost == root || finalHost.endsWith(".$root") || (allowRouHostFamily &&
+                (finalHost == "rou.video" || finalHost.endsWith(".rou.video") || Regex("^rouv[a-z][0-9]+\\.xyz$").matches(finalHost))) &&
+            finalParsed.username.isEmpty() && finalParsed.password.isEmpty() &&
+            ((finalParsed.scheme == "https" && finalParsed.port == 443) || (finalParsed.scheme == "http" && finalParsed.port == 80))
+        if (!finalAllowed) throw IOException("Gecko fetch ended outside the trusted homepage source")
+        return HomepageFetchResponse(
+            result.optInt("status"), finalUrl, result.optString("contentType"), result.optString("html")
+        )
     }
 
     fun allowScriptedFullscreen(action: () -> Unit) {

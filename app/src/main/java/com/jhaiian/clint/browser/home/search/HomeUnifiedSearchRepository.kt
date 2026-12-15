@@ -1,13 +1,10 @@
 package com.jhaiian.clint.browser.home.search
 
-import okhttp3.Call
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.util.Locale
@@ -15,6 +12,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import com.jhaiian.clint.browser.webview.ClintGecko
 
 /**
  * Provider URLs and CSS/path rules are ported from the current JavBrowser main-branch
@@ -66,26 +64,15 @@ internal data class HomeSiteResult(
 /** Per-site work is cancellable; a slow or blocked provider never holds up other sites. */
 internal class HomeUnifiedSearchRepository : AutoCloseable {
     private val workers: ExecutorService = Executors.newFixedThreadPool(8)
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(14, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
 
     internal class Task internal constructor() {
         @Volatile private var future: Future<*>? = null
-        @Volatile private var call: Call? = null
         @Volatile var cancelled: Boolean = false
             private set
 
         internal fun attach(future: Future<*>) { this.future = future; if (cancelled) future.cancel(true) }
-        internal fun attach(call: Call) { this.call = call; if (cancelled) call.cancel() }
         fun cancel() {
             cancelled = true
-            call?.cancel()
             future?.cancel(true)
         }
     }
@@ -104,7 +91,7 @@ internal class HomeUnifiedSearchRepository : AutoCloseable {
                 when (e) {
                     is SocketTimeoutException, is java.io.InterruptedIOException ->
                         HomeSiteResult(site, HomeSiteStatus.TIMEOUT, message = "连接超时，可重试")
-                    is IOException -> HomeSiteResult(site, HomeSiteStatus.NETWORK_ERROR, message = "网络连接失败，可重试")
+                    is IOException -> HomeSiteResult(site, HomeSiteStatus.NETWORK_ERROR, message = fetchErrorMessage(e))
                     else -> HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "解析失败，网站结构可能已变更")
                 }
             }
@@ -117,63 +104,36 @@ internal class HomeUnifiedSearchRepository : AutoCloseable {
         val normalized = normalizeCode(query) ?: query
         val requestUrl = site.searchUrl(normalized)
         if (!site.allowsUrl(requestUrl)) return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "搜索网址不在允许的来源域名")
-        val request = Request.Builder()
-            .url(requestUrl)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-            .build()
-        var currentRequest = request
-        var redirects = 0
-        while (redirects <= MAX_REDIRECTS) {
-            if (task.cancelled || Thread.currentThread().isInterrupted) throw InterruptedException()
-            val call = client.newCall(currentRequest)
-            task.attach(call)
-            val response = call.execute()
-            if (response.isRedirect) {
-                val target = response.header("Location")?.let { response.request.url.resolve(it) }
-                response.close()
-                if (target == null) return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源返回了无效的跳转地址")
-                if (redirects >= MAX_REDIRECTS) return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源跳转次数过多，已停止请求")
-                if (!site.allowsUrl(target.toString())) return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源跳转到不支持的域名，已停止请求")
-                currentRequest = currentRequest.newBuilder().url(target).get().build()
-                redirects++
-                continue
-            }
-            return response.use responseUse@ {
-                if (task.cancelled || Thread.currentThread().isInterrupted) throw InterruptedException()
-                val finalUrl = response.request.url.toString()
-                if (!site.allowsUrl(finalUrl)) return@responseUse HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "网站重定向到不支持的域名")
-                if (response.code == 429) return@responseUse HomeSiteResult(site, HomeSiteStatus.NETWORK_ERROR, message = "网站暂时限制查询，请稍后重试")
-                if (!response.isSuccessful) return@responseUse HomeSiteResult(site, HomeSiteStatus.NETWORK_ERROR, message = "网站返回 HTTP ${response.code}，可重试")
-                val contentType = response.header("Content-Type").orEmpty()
-                if (contentType.isNotBlank() && !contentType.contains("html", ignoreCase = true)) {
-                    return@responseUse HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源未返回 HTML 搜索页")
-                }
-                val body = response.body ?: return@responseUse HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源没有返回页面内容")
-                if (body.contentLength() > MAX_HTML_BYTES.toLong()) return@responseUse HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "搜索页过大，已停止解析")
-                var tooLarge = false
-                val html = body.byteStream().use { input ->
-                    val output = ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        if (task.cancelled || Thread.currentThread().isInterrupted) throw InterruptedException()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > MAX_HTML_BYTES) {
-                            tooLarge = true
-                            break
-                        }
-                        output.write(buffer, 0, count)
-                    }
-                    output.toString(Charsets.UTF_8.name())
-                }
-                if (tooLarge) return@responseUse HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "搜索页超过安全解析上限")
-                parse(html, finalUrl, query, site)
-            }
+        if (task.cancelled || Thread.currentThread().isInterrupted) throw InterruptedException()
+        val response = ClintGecko.fetchHomepageHtmlBlocking(
+            rawUrl = requestUrl,
+            allowedRoot = site.host,
+            allowRouHostFamily = site.id == "rou_video" || site.id == "rou_series",
+            userAgent = USER_AGENT,
+            maxBytes = MAX_HTML_BYTES,
+            maxRedirects = MAX_REDIRECTS,
+            timeoutMs = 14000L
+        )
+        if (task.cancelled || Thread.currentThread().isInterrupted) throw InterruptedException()
+        if (!site.allowsUrl(response.finalUrl)) {
+            return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "网站重定向到不支持的域名，已停止请求")
         }
-        return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源跳转次数过多，已停止请求")
+        if (response.status == 429) return HomeSiteResult(site, HomeSiteStatus.NETWORK_ERROR, message = "网站暂时限制查询，请稍后重试")
+        if (response.status !in 200..299) return HomeSiteResult(site, HomeSiteStatus.NETWORK_ERROR, message = "网站返回 HTTP ${response.status}，可重试")
+        if (response.contentType.isNotBlank() && !response.contentType.contains("html", ignoreCase = true)) {
+            return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源未返回 HTML 搜索页")
+        }
+        if (response.html.isBlank()) return HomeSiteResult(site, HomeSiteStatus.PARSE_ERROR, message = "来源没有返回页面内容")
+        return parse(response.html, response.finalUrl, query, site)
+    }
+
+    private fun fetchErrorMessage(error: IOException): String = when {
+        error is InterruptedIOException -> "连接超时，可重试"
+        error.message?.endsWith("redirect-blocked") == true -> "来源跳转到不支持的域名，已阻止请求"
+        error.message?.endsWith("redirect-limit") == true -> "来源跳转次数过多，已停止请求"
+        error.message?.endsWith("too-large") == true -> "搜索页超过安全解析上限"
+        error.message?.endsWith("request-policy") == true -> "Gecko 请求未通过来源校验，已停止解析"
+        else -> "Gecko 网络请求失败，可重试"
     }
 
     private fun parse(html: String, baseUrl: String, originalQuery: String, site: HomeSearchSite): HomeSiteResult {

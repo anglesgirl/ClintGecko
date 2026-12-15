@@ -130,6 +130,7 @@ class ClintWebView(
     val settings = ClintWebSettings(this)
 
     var webViewClient: ClintWebViewClient? = null
+    var navigationRequestGuard: ((String, Boolean) -> Boolean)? = null
     var webChromeClient: ClintWebChromeClient? = null
     var downloadListener: ClintDownloadListener? = null
     var contextMenuListener: ((ContextMenuInfo) -> Unit)? = null
@@ -692,6 +693,7 @@ class ClintWebView(
             session.translationsSessionDelegate = null
         }
         webViewClient = null
+        navigationRequestGuard = null
         webChromeClient = null
         downloadListener = null
         contextMenuListener = null
@@ -872,6 +874,11 @@ class ClintWebView(
             request: GeckoSession.NavigationDelegate.LoadRequest
         ): GeckoResult<AllowOrDeny>? {
             if (LongShot.isLongShotAddress(request.uri)) return GeckoResult.fromValue(AllowOrDeny.DENY)
+            val navigationGuard = navigationRequestGuard
+            if (navigationGuard != null && !runCatching {
+                    navigationGuard(request.uri, request.isRedirect)
+                }.getOrDefault(false)
+            ) return GeckoResult.fromValue(AllowOrDeny.DENY)
             if (crashRestoreState != null && request.uri == lastFailedUrl &&
                 request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT
             ) {
