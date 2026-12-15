@@ -18,9 +18,9 @@
 - 近三日新片列表与 JavTrailers 页面解析：
   - https://github.com/anglesgirl/JavBrowser/blob/main/app/src/main/java/com/example/javbrowser/TodayNewActivity.kt
 
-综合搜索由本地 Gecko 扩展主页直接使用 `fetch()` 请求所选来源，再以 `DOMParser` 在主页解析、过滤并渲染结果；请求不会经过 Android 原生搜索仓库或后台 `homeFetch` 桥接。浏览器普通搜索、书签、历史记录和下载仍使用 Clint 既有桥接，销量榜与近三日新片仍使用 Clint 现有首页功能路由。当前测试实现每个来源查询首个搜索页，包含来源勾选、编号精确匹配、来源状态和重试；JavBrowser 的深度自动翻页策略留待后续细化。
+综合搜索由本地 Gecko 扩展主页直接使用 `fetch()` 请求所选来源，再以 `DOMParser` 在主页解析、过滤并渲染结果；请求不会经过 Android 原生搜索仓库或后台 `homeFetch` 桥接。结果卡片会解析来源页面的懒加载图片字段，懒加载显示 HTTPS 缩略图，并对图片请求隐藏 Referer。浏览器普通搜索、书签、历史记录和下载仍使用 Clint 既有桥接，销量榜与近三日新片仍使用 Clint 现有首页功能路由。当前测试实现每个来源查询首个搜索页，包含来源勾选、编号精确匹配、来源状态和重试；JavBrowser 的深度自动翻页策略留待后续细化。
 
-综合搜索覆盖 12 个常规来源及 ROU 影片/影集两个来源。ROU 来源按源码定义的域名家族校验，使用源码默认入口 `rouvb1.xyz`。结果链接只允许跳转到对应来源受信域名。当前测试移植不包含 JavBrowser 的动态域名偏好、缓存和深度自动翻页。
+综合搜索覆盖 12 个常规来源及 ROU 影片/影集两个来源。ROU 来源按源码定义的域名家族校验；搜索请求使用官方 `rou.video` 入口，避免 `rouvb1.xyz` 当前跳转到另一 `.xyz` 域名造成连接策略拦截。结果链接仍只允许跳转到对应来源的受信域名。当前测试移植不包含 JavBrowser 的动态域名偏好、缓存和深度自动翻页。
 
 已检查的 JavBrowser 源码树没有独立的 `LICENSE`、`NOTICE` 或文件头版权声明；本项目也不在此臆造版权人。按任务约定，本测试分支的衍生内容依 GPL-3.0-only 处理，适用完整许可文本见仓库根目录 `LICENSE`。首页已中文化并针对 Clint 调整；未复制 JavBrowser 主应用外壳、logo 或广告素材。
 

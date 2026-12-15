@@ -32,8 +32,8 @@
     { id: "javday", name: "JAVDAY", host: "javday.app", makeUrl: q => `https://javday.app/search/wd/${encodePath(q)}/`, linkSelector: "a.videoBox[href]", cardSelector: ".videoBox", detailPath: /^\/videos\/[^/]+\/?$/i, emptySelector: ".search-results .no-results" },
     { id: "supjav", name: "SUPJAV", host: "supjav.com", makeUrl: q => `https://supjav.com/?s=${encodeParam(q)}`, linkSelector: ".post a.img[href], .post h3 a[href]", cardSelector: ".post", detailPath: /^\/(?:zh\/|en\/|ja\/)?[0-9]+\.html$/i, emptySelector: ".no-results" },
     { id: "javrate", name: "JavRate", host: "javrate.com", makeUrl: q => `https://www.javrate.com/search/a%E7%89%87/${encodePath(q.toLowerCase())}/?tab=movie`, linkSelector: ".mgn-item a.movie-card-link[href]", cardSelector: ".mgn-item", detailPath: /^\/movie\/detail\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/i, emptySelector: ".search-page .search-stats-detail" },
-    { id: "rou_video", name: "ROU · 影片", host: "rouvb1.xyz", rou: true, makeUrl: q => `https://rouvb1.xyz/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
-    { id: "rou_series", name: "ROU · 影集", host: "rouvb1.xyz", rou: true, makeUrl: q => `https://rouvb1.xyz/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" }
+    { id: "rou_video", name: "ROU · 影片", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
+    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" }
   ];
 
   let generation = 0;
@@ -185,16 +185,35 @@
       link.className = "source-result-link";
       link.href = item.url;
       link.rel = "noopener noreferrer";
+      if (item.imageUrl) {
+        const image = document.createElement("img");
+        image.className = "source-result-image";
+        image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.referrerPolicy = "no-referrer";
+        image.addEventListener("error", () => {
+          image.remove();
+          link.classList.add("no-image");
+        }, { once: true });
+        link.append(image);
+        image.src = item.imageUrl;
+      } else {
+        link.classList.add("no-image");
+      }
+      const content = document.createElement("div");
+      content.className = "source-result-content";
       const title = document.createElement("span");
       title.className = "source-result-title";
       title.textContent = item.title;
-      link.append(title);
+      content.append(title);
       if (item.code && !item.title.toLowerCase().includes(item.code.toLowerCase())) {
         const code = document.createElement("span");
         code.className = "source-result-code";
         code.textContent = `番号：${item.code}`;
-        link.append(code);
+        content.append(code);
       }
+      link.append(content);
       card.list.append(link);
     });
     if (result.items.length > MAX_VISIBLE_RESULTS) {
@@ -208,6 +227,31 @@
 
   function textOf(element, selector) {
     return element.querySelector(selector)?.textContent?.trim() || "";
+  }
+
+  function imageUrlOf(card, anchor, baseUrl) {
+    const image = anchor.querySelector("img") || card.querySelector("img");
+    if (!image) return "";
+    const srcset = image.getAttribute("data-srcset") || image.getAttribute("srcset") || "";
+    const srcsetCandidate = srcset.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean).pop() || "";
+    const candidates = [
+      image.getAttribute("data-src"),
+      image.getAttribute("data-lazy-src"),
+      image.getAttribute("data-original"),
+      image.getAttribute("data-original-src"),
+      srcsetCandidate,
+      image.getAttribute("src")
+    ];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      try {
+        const url = new URL(candidate.trim(), baseUrl);
+        if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) continue;
+        url.hash = "";
+        return url.href;
+      } catch (_) {}
+    }
+    return "";
   }
 
   function insideChrome(element) {
@@ -248,8 +292,9 @@
         : "";
       const code = extractCode(`${title} ${url.href} ${codeEvidence}`);
       if (queryCode && (!code || compactCode(code) !== compactCode(queryCode))) return;
+      const imageUrl = imageUrlOf(card, anchor, baseUrl);
       url.hash = "";
-      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code });
+      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code, imageUrl });
     });
     if (found.size === 0) {
       const hadCandidateLinks = documentPage.querySelectorAll(site.linkSelector).length > 0;
