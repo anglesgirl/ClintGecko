@@ -449,15 +449,24 @@ onBroadcast(msg => {
 
 µb.loadSelectedFilterLists = async function() {
     const bin = await vAPI.storage.get('selectedFilterLists');
+    const recoveryBin = await vAPI.storage.get('clintDefaultFilterListsRecoveryV1');
+    const recoveryDone = recoveryBin instanceof Object && recoveryBin.clintDefaultFilterListsRecoveryV1 === true;
     if ( bin instanceof Object && Array.isArray(bin.selectedFilterLists) ) {
         this.selectedFilterLists = bin.selectedFilterLists;
-        return;
+        if ( this.selectedFilterLists.length !== 0 ) {
+            if ( recoveryDone === false ) {
+                await vAPI.storage.set({ clintDefaultFilterListsRecoveryV1: true });
+            }
+            return;
+        }
+        if ( recoveryDone ) { return; }
     }
 
     // https://github.com/gorhill/uBlock/issues/747
     //   Select default filter lists if first-time launch.
     const lists = await io.metadata();
-    this.saveSelectedFilterLists(this.autoSelectRegionalFilterLists(lists));
+    await this.saveSelectedFilterLists(this.autoSelectRegionalFilterLists(lists));
+    await vAPI.storage.set({ clintDefaultFilterListsRecoveryV1: true });
 };
 
 µb.saveSelectedFilterLists = function(newKeys, append = false) {

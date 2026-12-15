@@ -67,11 +67,11 @@ object ClintGecko {
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
     internal const val ADBLOCK_ID = "clint-ublock@anglesya.win"
-    private const val ADBLOCK_VERSION = "1.77.4.2"
-    private const val ADBLOCK_XPI_SHA256 = "0fe447fbfb52524301294168f2f63854388430ebd12956333e73c6cc498b5328"
+    private const val ADBLOCK_VERSION = "1.77.4.3"
+    private const val ADBLOCK_XPI_SHA256 = "03698a70080ab16ef5c7487676f7ea946d51b3f4ef2a948569558e21ecd194ca"
     private const val MAX_ADBLOCK_XPI_BYTES = 64L * 1024L * 1024L
     private val ADBLOCK_XPI_URLS = listOf(
-        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/refs/heads/test/javbrowser-home-extension/extension-mirror/clint-ublock-1.77.4.2.xpi"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/refs/heads/test/javbrowser-home-extension/extension-mirror/clint-ublock-1.77.4.3.xpi"
     )
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
