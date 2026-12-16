@@ -116,6 +116,14 @@ object ClintGecko {
     private val storeByProfile = ConcurrentHashMap<String, String>()
     private val rpc = PortRpc<JSONObject>()
     private val unsignedQueue = ArrayList<JSONObject>()
+    private val seedQueue = ArrayList<JSONObject>()
+
+    // First-install filter-list seeding state: "pending" is set when the
+    // bundled uBlock is about to be installed fresh, "done" once the seeded
+    // selection is verified in uBlock storage (or immediately for installs
+    // that predate seeding, whose user settings must not be touched).
+    private const val PREF_UBLOCK_SEED_STATE = "ublock_filter_seed_state"
+    private const val SEED_RPC_TIMEOUT_MS = 20000L
 
     @Volatile var foregroundView: WeakReference<ClintWebView>? = null
 
@@ -391,9 +399,99 @@ object ClintGecko {
         // prompt) must surface as a visible failure, not silence.
         main.postDelayed({
             if (generation == adBlockerGeneration && adBlockerInFlight) {
-                fail("uBlock registration did not return within 20s (possibly stuck on a permission prompt)")
+                fail("uBlock registration did not return within 60s (possibly stuck on a permission prompt)")
             }
-        }, 20_000L)
+        }, 60_000L)
+
+        fun finishOk(extension: WebExtension, detail: String) {
+            adBlockerInFlight = false
+            runCatching { UnsignedExtensionStore.forget(appContext, ADBLOCK_ID) }
+            ClintExtensions.setAdBlockerStatus("ok", detail)
+            Log.i(TAG, "Bundled uBlock Origin ${extension.metaData.version} is ready: $detail")
+            ClintExtensions.refresh()
+        }
+
+        // Factory-default filter lists, first install only. uBlock's own
+        // first-launch defaults enable the whole "uBlock filters" group,
+        // whose cosmetic rules hide the 7mm player (user-verified
+        // 2026-12-16), so seed PinnedUblockConfig.DEFAULT_FILTER_LISTS
+        // (group excluded) into uBlock storage via the clint-ext experiment
+        // API, restart uBlock so it reloads the selection, then read the
+        // selection back. Only runs while seed state is "pending" (set on
+        // fresh install); existing installs are marked "done" untouched, so
+        // user-changed lists are never overwritten.
+        fun seedAndRestart(extension: WebExtension, seedAttempt: Int) {
+            if (generation != adBlockerGeneration) return
+            ClintExtensions.setAdBlockerStatus(
+                "pending",
+                "Seeding default filter lists (uBlock filters group off, attempt ${seedAttempt + 1})"
+            )
+            seedUblockRpc(write = true) { res -> runCatching {
+                if (generation != adBlockerGeneration) return@seedUblockRpc
+                val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
+                val after = res?.optJSONArray("after")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }
+                }
+                if (res == null || error != null || after != PinnedUblockConfig.DEFAULT_FILTER_LISTS) {
+                    fail(
+                        "Filter-list seeding failed (error=${error ?: "no reply"}, " +
+                            "selected=$after); uBlock runs with its own defaults, " +
+                            "seeding retries next launch"
+                    )
+                    return@seedUblockRpc
+                }
+                controller.disable(extension, WebExtensionController.EnableSource.USER).accept(
+                    { disabled -> runCatching {
+                        if (generation != adBlockerGeneration) return@accept
+                        controller.enable(
+                            disabled ?: extension,
+                            WebExtensionController.EnableSource.USER
+                        ).accept(
+                            { enabled -> runCatching {
+                                if (generation != adBlockerGeneration) return@accept
+                                val restarted = enabled ?: extension
+                                seedUblockRpc(write = false) { verify -> runCatching {
+                                    if (generation != adBlockerGeneration) return@seedUblockRpc
+                                    val current = verify?.optJSONArray("after")?.let { array ->
+                                        (0 until array.length()).map { array.optString(it) }
+                                    }
+                                    when {
+                                        current == PinnedUblockConfig.DEFAULT_FILTER_LISTS -> {
+                                            setUblockSeedState("done")
+                                            finishOk(
+                                                restarted,
+                                                "uBlock Origin ${restarted.metaData.version} registered; " +
+                                                    "default filter lists seeded " +
+                                                    "(${PinnedUblockConfig.DEFAULT_FILTER_LISTS.joinToString(", ")}; " +
+                                                    "uBlock filters group off)"
+                                            )
+                                        }
+                                        seedAttempt == 0 -> seedAndRestart(restarted, 1)
+                                        else -> fail(
+                                            "Seeded filter-list selection did not stick " +
+                                                "(selected=$current); retries next launch"
+                                        )
+                                    }
+                                }.onFailure { e -> fail("seed verify callback crashed", e) } }
+                            }.onFailure { e -> fail("seed restart enable callback crashed", e) } },
+                            { e -> fail("Could not re-enable uBlock after filter-list seeding", e) }
+                        )
+                    }.onFailure { e -> fail("seed restart disable callback crashed", e) } },
+                    { e -> fail("Could not restart uBlock after filter-list seeding", e) }
+                )
+            }.onFailure { e -> fail("seed callback crashed", e) } }
+        }
+
+        fun maybeSeedFilterLists(extension: WebExtension) {
+            if (ublockSeedState() == "pending") {
+                seedAndRestart(extension, 0)
+            } else {
+                finishOk(
+                    extension,
+                    "uBlock Origin ${extension.metaData.version} registered and listed"
+                )
+            }
+        }
 
         fun verifyListed(extension: WebExtension) {
             controller.list().accept(
@@ -401,14 +499,7 @@ object ClintGecko {
                     if (generation != adBlockerGeneration) return@accept
                     val ids = list.orEmpty().map { it.id }
                     if (ADBLOCK_ID in ids) {
-                        adBlockerInFlight = false
-                        runCatching { UnsignedExtensionStore.forget(appContext, ADBLOCK_ID) }
-                        ClintExtensions.setAdBlockerStatus(
-                            "ok",
-                            "uBlock Origin ${extension.metaData.version} registered and listed"
-                        )
-                        Log.i(TAG, "Bundled uBlock Origin ${extension.metaData.version} is ready")
-                        ClintExtensions.refresh()
+                        maybeSeedFilterLists(extension)
                     } else {
                         fail("uBlock registration succeeded but controller.list() has no $ADBLOCK_ID (listed: $ids)")
                     }
@@ -505,14 +596,29 @@ object ClintGecko {
                     if (generation != adBlockerGeneration) return@accept
                     val existing = list.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
                     when {
-                        existing == null -> installBundledXpi()
-                        existing.metaData.enabled -> reportEnabled(existing)
-                        else -> controller.enable(
-                            existing, WebExtensionController.EnableSource.USER
-                        ).accept(
-                            { enabled -> reportEnabled(enabled ?: existing) },
-                            { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
-                        )
+                        existing == null -> {
+                            // Fresh install: seed factory filter lists once
+                            // uBlock is up (see seedAndRestart).
+                            setUblockSeedState("pending")
+                            installBundledXpi()
+                        }
+                        else -> {
+                            // Pre-existing install with no seed state predates
+                            // seeding: never touch its filter lists. A
+                            // "pending" state (seed failed last launch) is
+                            // retried in maybeSeedFilterLists.
+                            if (ublockSeedState() == null) setUblockSeedState("done")
+                            if (existing.metaData.enabled) {
+                                reportEnabled(existing)
+                            } else {
+                                controller.enable(
+                                    existing, WebExtensionController.EnableSource.USER
+                                ).accept(
+                                    { enabled -> reportEnabled(enabled ?: existing) },
+                                    { error -> fail("Could not enable bundled uBlock Origin (USER)", error) }
+                                )
+                            }
+                        }
                     }
                 }.onFailure { error -> fail("list-before-install callback crashed", error) } },
                 { error -> fail("controller.list() before uBlock install failed", error) }
@@ -583,9 +689,11 @@ object ClintGecko {
                 pushConfig()
                 pushBundle()
                 flushUnsignedQueue()
+                flushSeedQueue()
                 ClintExtensions.onBridgeReady()
             }
-            "unsignedRes", "syncOk", "cookiesRes", "ckRes", "homeFetchRes" -> rpc.resolve(msg.optInt("id"), msg)
+            "unsignedRes", "syncOk", "cookiesRes", "ckRes", "homeFetchRes", "seedUblockRes" ->
+                rpc.resolve(msg.optInt("id"), msg)
             "bundleOk" -> {
                 if (msg.optInt("seq") >= synchronized(this) { bundleSeq }) {
                     bundleInFlight = false
@@ -1062,6 +1170,46 @@ object ClintGecko {
         val port = bgPort ?: return
         val pending = ArrayList(unsignedQueue)
         unsignedQueue.clear()
+        pending.forEach { port.postMessage(it) }
+    }
+
+    private fun ublockSeedState(): String? = runCatching {
+        PreferenceManager.getDefaultSharedPreferences(appContext)
+            .getString(PREF_UBLOCK_SEED_STATE, null)
+    }.getOrNull()
+
+    private fun setUblockSeedState(state: String) {
+        runCatching {
+            PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                .putString(PREF_UBLOCK_SEED_STATE, state)
+                .commit()
+        }
+    }
+
+    /** Ask clint-ext (privileged experiment API) to write/read the bundled
+     * uBlock's selectedFilterLists in its storage.local. Queued until the
+     * background port is up, like installUnsignedAsync. */
+    private fun seedUblockRpc(write: Boolean, callback: (JSONObject?) -> Unit) {
+        main.post {
+            val msg = JSONObject()
+                .put("k", "seedUblock")
+                .put("extId", ADBLOCK_ID)
+                .put("lists", JSONArray(PinnedUblockConfig.DEFAULT_FILTER_LISTS))
+                .put("write", write)
+            val id = rpc.open(SEED_RPC_TIMEOUT_MS) { reply ->
+                if (reply == null) seedQueue.remove(msg)
+                callback(reply?.optJSONObject("res"))
+            }
+            msg.put("id", id)
+            val port = bgPort
+            if (port != null) port.postMessage(msg) else seedQueue.add(msg)
+        }
+    }
+
+    private fun flushSeedQueue() {
+        val port = bgPort ?: return
+        val pending = ArrayList(seedQueue)
+        seedQueue.clear()
         pending.forEach { port.postMessage(it) }
     }
 

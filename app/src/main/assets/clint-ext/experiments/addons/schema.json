@@ -9,6 +9,16 @@
         "parameters": [
           { "name": "path", "type": "string" }
         ]
+      },
+      {
+        "name": "seedFilterLists",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          { "name": "id", "type": "string" },
+          { "name": "lists", "type": "array", "items": { "type": "string" } },
+          { "name": "write", "type": "boolean" }
+        ]
       }
     ]
   }

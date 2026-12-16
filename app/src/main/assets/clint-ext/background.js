@@ -566,6 +566,20 @@
     if (port) port.postMessage({ k: "unsignedRes", id: m.id, res: res });
   }
 
+  async function seedUblock(m) {
+    var res = null;
+    try {
+      if (browser.clintAddons && browser.clintAddons.seedFilterLists) {
+        res = await browser.clintAddons.seedFilterLists(m.extId, m.lists || [], !!m.write);
+      } else {
+        res = { error: "unavailable" };
+      }
+    } catch (e) {
+      res = { error: String((e && e.message) || e) };
+    }
+    if (port) port.postMessage({ k: "seedUblockRes", id: m.id, res: res });
+  }
+
   function onNative(m) {
     if (!m) return;
     if (m.k === "bundle") {
@@ -592,6 +606,8 @@
       cookieOp(m);
     } else if (m.k === "unsigned") {
       installUnsigned(m);
+    } else if (m.k === "seedUblock") {
+      seedUblock(m);
     }
   }
 

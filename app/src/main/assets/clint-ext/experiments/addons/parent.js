@@ -16,6 +16,44 @@ this.clintAddons = class extends ExtensionAPI {
           } catch (e) {
             return { error: String((e && e.message) || e) };
           }
+        },
+
+        // First-install seeding of the bundled uBlock Origin filter-list
+        // selection. The signed XPI cannot be patched, and uBlock's own
+        // first-launch defaults enable the whole "uBlock filters" group,
+        // whose cosmetic rules hide the 7mm player. Writing
+        // selectedFilterLists into uBlock's storage.local (the exact key
+        // uBlock's loadSelectedFilterLists reads) before the user ever
+        // configures it gives factory defaults without the group; the
+        // caller restarts uBlock afterwards so it reloads the selection.
+        // write=false only reads the current selection back for verify.
+        async seedFilterLists(id, lists, write) {
+          try {
+            const { ExtensionStorageIDB } = ChromeUtils.importESModule(
+              "resource://gre/modules/ExtensionStorageIDB.sys.mjs"
+            );
+            const { WebExtensionPolicy } = Cu.getGlobalForObject(ExtensionStorageIDB);
+            const policy = WebExtensionPolicy.getByID(id);
+            if (!policy || !policy.extension) return { error: "extension-not-found" };
+            const principal = ExtensionStorageIDB.getStoragePrincipal(policy.extension);
+            const conn = await ExtensionStorageIDB.open(principal);
+            const before = await conn.get();
+            const beforeLists =
+              before && Array.isArray(before.selectedFilterLists)
+                ? before.selectedFilterLists
+                : null;
+            if (write) {
+              await conn.set({ selectedFilterLists: lists });
+            }
+            const after = await conn.get();
+            const afterLists =
+              after && Array.isArray(after.selectedFilterLists)
+                ? after.selectedFilterLists
+                : null;
+            return { before: beforeLists, after: afterLists };
+          } catch (e) {
+            return { error: String((e && e.message) || e) };
+          }
         }
       }
     };

@@ -105,9 +105,26 @@ jobs:
               # PinnedUblockConfig at startup; a stale sha here crashed
               # SetupActivity on open (2026-12-16). Keep all three in sync.
               default_config = json.loads(archive.read("assets/clint-default-config.json"))
+              # First-install filter-list seeding wiring: experiment API in
+              # clint-ext parent + background bridge must both be present.
+              parent_js = archive.read(
+                  "assets/clint-ext/experiments/addons/parent.js").decode()
+              background_js = archive.read("assets/clint-ext/background.js").decode()
           ext = default_config["extensions"][0]
           if (ext["id"], ext["version"], ext["sha256"]) != (expected_id, expected_version, expected_sha256):
               raise SystemExit(f"clint-default-config.json extension metadata out of sync: {ext}")
+          # Factory defaults must exclude the whole "uBlock filters" group:
+          # its cosmetic rules hide the 7mm player (2026-12-16). Must match
+          # PinnedUblockConfig.DEFAULT_FILTER_LISTS.
+          expected_lists = ["easylist", "adguard-mobile", "easyprivacy",
+                            "urlhaus-1", "plowe-0"]
+          if ext.get("defaultFilterLists") != expected_lists:
+              raise SystemExit(
+                  f"defaultFilterLists out of sync: {ext.get('defaultFilterLists')}")
+          if any(name.startswith("ublock-") for name in expected_lists):
+              raise SystemExit("uBlock filters group must stay off by default")
+          if "seedFilterLists" not in parent_js or "seedUblock" not in background_js:
+              raise SystemExit("Filter-list seeding wiring missing from clint-ext")
           digest = hashlib.sha256(xpi_bytes).hexdigest()
           if digest != expected_sha256:
               raise SystemExit(f"Bundled uBlock XPI hash mismatch: {digest}")
@@ -117,8 +134,9 @@ jobs:
               if addon_id != expected_id or manifest["version"] != expected_version:
                   raise SystemExit(f"Unexpected bundled extension: {addon_id} {manifest['version']}")
               assets = json.loads(xpi.read("assets/assets.json"))
-              if "easylist" not in assets or assets["easylist"].get("off") is True:
-                  raise SystemExit("Default filter list easylist is missing or disabled")
+              missing = [name for name in expected_lists if name not in assets]
+              if missing:
+                  raise SystemExit(f"Seeded filter lists missing from XPI assets: {missing}")
               if not xpi.read("assets/ublock/filters.min.txt").strip():
                   raise SystemExit("Packaged local filter file is empty")
           print("Verified official signed uBlock Origin 1.75.0 XPI in the ARM64 APK")

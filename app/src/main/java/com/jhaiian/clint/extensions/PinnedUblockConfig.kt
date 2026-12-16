@@ -6,5 +6,19 @@ internal object PinnedUblockConfig {
     const val VERSION = "1.75.0"
     const val SHA256 = "5b74415860456370644bd80f16125e865b0e6c356bb5dfcfb84069967eaa5287"
 
-    val DEFAULT_FILTER_LISTS = listOf("easylist")
+    /**
+     * Factory-default filter lists seeded into uBlock on first install only
+     * (see ClintGecko.maybeSeedUblockFilterLists). Deliberately excludes the
+     * whole "uBlock filters" group (ublock-filters/-badware/-privacy/
+     * -unbreak/-quick-fixes): its cosmetic rules hide the 7mm player and
+     * break playback (user-verified 2026-12-16). Keep in sync with
+     * assets/clint-default-config.json defaultFilterLists; CI asserts both.
+     */
+    val DEFAULT_FILTER_LISTS = listOf(
+        "easylist",
+        "adguard-mobile",
+        "easyprivacy",
+        "urlhaus-1",
+        "plowe-0"
+    )
 }
