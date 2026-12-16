@@ -33,7 +33,10 @@ class WebsiteBlockerCategoryDatabase(context: Context) :
             )
             """.trimIndent()
         )
-        ProjectDefaultConfig.read(appContext).websiteBlockerCategories.forEach { category ->
+        // Never let a bundled-defaults mismatch crash DB creation; fall back
+        // to the code defaults (same category set) and surface via status card.
+        (ProjectDefaultConfig.readOrNull(appContext)?.websiteBlockerCategories
+            ?: WebsiteBlockerDefaults.CATEGORIES).forEach { category ->
             db.insert(TABLE, null, category.toContentValues())
         }
     }

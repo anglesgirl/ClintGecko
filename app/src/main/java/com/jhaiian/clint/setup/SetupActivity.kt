@@ -71,7 +71,8 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        ProjectDefaultConfig.initializeIfNeeded(this)
+        // Belt and braces: default-seeding must never crash the first screen.
+        ignoreErrors { ProjectDefaultConfig.initializeIfNeeded(this) }
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         if (prefs.getBoolean("setup_complete", false)) { startMainActivity(animated = false); return }
         SecureDns.initializeDefaults(this)

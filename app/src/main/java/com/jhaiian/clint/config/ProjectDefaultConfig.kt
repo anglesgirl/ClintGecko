@@ -71,7 +71,37 @@ internal object ProjectDefaultConfig {
      * a no-backup marker prevents the seed from running again after setup is reset or the app
      * is upgraded. A completed existing install is marked and left untouched.
      */
-    fun initializeIfNeeded(context: Context): Boolean {
+    /**
+     * Startup-path entry: a bundled-defaults mismatch must never crash the
+     * first screen. Any failure is recorded to the same prefs keys the
+     * extensions status card reads (last_crash_stack/at) and seeding is
+     * skipped; the marker is left unwritten so a fixed build can retry.
+     */
+    fun initializeIfNeeded(context: Context): Boolean =
+        runCatching { initializeIfNeededOrThrow(context) }
+            .onFailure { recordFailure(context.applicationContext, it) }
+            .getOrDefault(false)
+
+    /** Non-throwing read for other startup-adjacent callers. */
+    fun readOrNull(context: Context): ProjectDefaultSnapshot? =
+        runCatching { read(context) }
+            .onFailure { recordFailure(context.applicationContext, it) }
+            .getOrNull()
+
+    private fun recordFailure(appContext: Context, error: Throwable) {
+        runCatching {
+            val sw = java.io.StringWriter()
+            error.printStackTrace(java.io.PrintWriter(sw))
+            val text = "[ProjectDefaultConfig] ${error.javaClass.name}: ${error.message}\n" +
+                sw.toString().lines().take(25).joinToString("\n")
+            PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                .putString("last_crash_stack", text)
+                .putLong("last_crash_at", System.currentTimeMillis())
+                .commit()
+        }
+    }
+
+    private fun initializeIfNeededOrThrow(context: Context): Boolean {
         val appContext = context.applicationContext
         val marker = File(appContext.noBackupFilesDir, MARKER_NAME)
         if (marker.isFile) return false

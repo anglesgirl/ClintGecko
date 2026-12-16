@@ -101,6 +101,13 @@ jobs:
               if "assets/ublock-origin.xpi" not in names:
                   raise SystemExit("APK is missing assets/ublock-origin.xpi")
               xpi_bytes = archive.read("assets/ublock-origin.xpi")
+              # ProjectDefaultConfig cross-checks this JSON against
+              # PinnedUblockConfig at startup; a stale sha here crashed
+              # SetupActivity on open (2026-12-16). Keep all three in sync.
+              default_config = json.loads(archive.read("assets/clint-default-config.json"))
+          ext = default_config["extensions"][0]
+          if (ext["id"], ext["version"], ext["sha256"]) != (expected_id, expected_version, expected_sha256):
+              raise SystemExit(f"clint-default-config.json extension metadata out of sync: {ext}")
           digest = hashlib.sha256(xpi_bytes).hexdigest()
           if digest != expected_sha256:
               raise SystemExit(f"Bundled uBlock XPI hash mismatch: {digest}")
