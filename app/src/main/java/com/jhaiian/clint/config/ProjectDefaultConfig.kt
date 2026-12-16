@@ -10,6 +10,7 @@ import com.jhaiian.clint.browser.webview.SecureDns
 import com.jhaiian.clint.blocker.WebsiteBlockerCategory
 import com.jhaiian.clint.blocker.WebsiteBlockerCategoryIds
 import com.jhaiian.clint.blocker.WebsiteBlocker
+import com.jhaiian.clint.blocker.WebsiteBlockerDefaults
 import com.jhaiian.clint.extensions.PinnedUblockConfig
 import com.jhaiian.clint.privacy.PrivacyPrefs
 import com.jhaiian.clint.setup.SetupUiState
@@ -62,9 +63,29 @@ internal object ProjectDefaultConfig {
     fun read(context: Context): ProjectDefaultSnapshot {
         cachedSnapshot?.let { return it }
         return synchronized(this) {
-            cachedSnapshot ?: parse(context.applicationContext).also { cachedSnapshot = it }
+            cachedSnapshot ?: runCatching { parse(context.applicationContext) }
+                .onFailure { recordFailure(context.applicationContext, it) }
+                .getOrElse { fallbackSnapshot() }
+                .also { cachedSnapshot = it }
         }
     }
+
+    /**
+     * Cleanup 2026-12-16: a bundled-defaults mismatch is a warning, never
+     * a startup crash. The strict cross-checks in parse() still run (and
+     * CI still asserts the JSON matches the pinned uBlock), but at runtime
+     * any mismatch is recorded to the status-card prefs and code defaults
+     * are used instead of throwing.
+     */
+    private fun fallbackSnapshot(): ProjectDefaultSnapshot = ProjectDefaultSnapshot(
+        settings = setupSettingsFromCodeDefaults(),
+        websiteBlockerEnabled = false,
+        websiteBlockerCategories = WebsiteBlockerDefaults.CATEGORIES,
+        uBlockId = PinnedUblockConfig.ID,
+        uBlockVersion = PinnedUblockConfig.VERSION,
+        uBlockSha256 = PinnedUblockConfig.SHA256,
+        uBlockDefaultFilterLists = PinnedUblockConfig.DEFAULT_FILTER_LISTS
+    )
 
     /**
      * Runs before the first setup screen is populated. Existing values are never replaced;

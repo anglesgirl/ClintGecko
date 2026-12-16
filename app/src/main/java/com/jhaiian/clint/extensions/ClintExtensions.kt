@@ -266,9 +266,10 @@ object ClintExtensions {
     }
 
     private fun applyList(list: List<WebExtension>) {
-        val visible = list.filter { !isBuiltIn(it) }
-        visible.forEach { register(it) }
-        val infos = visible.mapNotNull { runCatching { ExtensionInfo.from(it) }.getOrNull() }
+        // No hiding: every installed extension shows in the list, including
+        // the internal clint-ext (toggle/uninstall guarded below).
+        list.forEach { register(it) }
+        val infos = list.mapNotNull { runCatching { ExtensionInfo.from(it) }.getOrNull() }
             .sortedBy { it.name.lowercase() }
         extensions.clear()
         extensions.addAll(infos)
@@ -575,7 +576,7 @@ object ClintExtensions {
     }
 
     fun uninstall(info: ExtensionInfo) {
-        if (info.raw.isBuiltIn || info.id == ClintGecko.ADBLOCK_ID) return
+        if (info.raw.isBuiltIn || info.id == BUILT_IN_ID || info.id == ClintGecko.ADBLOCK_ID) return
         requireParentalApproval(
             appContext.getString(R.string.parental_ext_uninstall_title, info.name),
             appContext.getString(R.string.parental_ext_uninstall_message),
@@ -601,6 +602,7 @@ object ClintExtensions {
     }
 
     fun setEnabled(info: ExtensionInfo, enabled: Boolean) {
+        if (info.id == BUILT_IN_ID) return // internal bridge; listed for visibility, not toggleable
         if (enabled) {
             performSetEnabled(info, true)
             return
@@ -619,36 +621,23 @@ object ClintExtensions {
     private var profileApplied = false
 
     fun applyProfile(profileId: String) {
-        val c = controller ?: return
-        if (parentalControlsActive()) return
-        c.list().accept(
-            { list ->
-                val users = list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn && it.id != ClintGecko.ADBLOCK_ID }
-                val live = users.filter { it.metaData.enabled || ExtensionInfo.isOnlyAppDisabled(it.metaData.disabledFlags) }.map { it.id }.toSet()
-                ProfileExtensions.snapshotDefault(appContext, live)
-                val target = ProfileExtensions.read(appContext, profileId) ?: emptySet()
-                var changed = false
-                users.forEach { ext ->
-                    val info = runCatching { ExtensionInfo.from(ext) }.getOrNull() ?: return@forEach
-                    if (info.status != ExtensionStatus.ON && info.status != ExtensionStatus.OFF) return@forEach
-                    val want = ext.id in target
-                    if (want != info.enabled) {
-                        changed = true
-                        val result = if (want) {
-                            c.enable(ext, WebExtensionController.EnableSource.USER)
-                        } else {
-                            c.disable(ext, WebExtensionController.EnableSource.USER)
-                        }
-                        result.accept(
-                            { updated -> updated?.let { register(it) }; refresh() },
-                            { refresh() }
-                        )
-                    }
-                }
-                if (!changed) refresh()
-            },
-            { }
-        )
+        // Cleanup 2026-12-16: profiles no longer auto-enable/disable
+        // extensions. An empty/stale profile target used to silently turn
+        // off every user extension on startup/profile switch; extension
+        // on/off now follows only the user's own toggle. Profile data is
+        // still recorded (performSetEnabled) but never enforced.
+        guard("applyProfile") {
+            val c = controller ?: return@guard
+            c.list().accept(
+                { list ->
+                    val live = list.orEmpty()
+                        .filter { it.metaData.enabled }
+                        .map { it.id }.toSet()
+                    ProfileExtensions.snapshotDefault(appContext, live)
+                },
+                { }
+            )
+        }
     }
 
     private var shortcutDisabled: Set<String> = emptySet()
@@ -664,7 +653,7 @@ object ClintExtensions {
         val c = controller ?: return
         c.list().accept(
             { list ->
-                list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn && it.id != ClintGecko.ADBLOCK_ID }.forEach { ext ->
+                list.orEmpty().filter { !isBuiltIn(it) && !it.isBuiltIn }.forEach { ext ->
                     val appDisabled = ext.metaData.disabledFlags and WebExtension.DisabledFlags.APP != 0
                     val want = ext.id in shortcutDisabled
                     if (want == appDisabled) return@forEach
@@ -956,8 +945,11 @@ object ClintExtensions {
                 return GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, true, true))
             }
             val result = GeckoResult<WebExtension.PermissionPromptResponse>()
-            guard("prompt.onInstallPromptRequest:${extension.id}") {
+            runCatching {
                 enqueue(ExtensionPrompt.Install(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
+            }.onFailure {
+                recordCallbackFailure("prompt.onInstallPromptRequest:${extension.id}", it)
+                result.complete(WebExtension.PermissionPromptResponse(false, false, false))
             }
             return result
         }
@@ -971,7 +963,12 @@ object ClintExtensions {
             if (isAutoAllowedBuiltIn(extension)) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             if (extension.id == silentUpdateId) return GeckoResult.fromValue(AllowOrDeny.DENY)
             val result = GeckoResult<AllowOrDeny>()
-            enqueue(ExtensionPrompt.Update(extension, newPermissions.toList(), newOrigins.toList(), newDataCollectionPermissions.toList(), result))
+            runCatching {
+                enqueue(ExtensionPrompt.Update(extension, newPermissions.toList(), newOrigins.toList(), newDataCollectionPermissions.toList(), result))
+            }.onFailure {
+                recordCallbackFailure("prompt.onUpdatePrompt:${extension.id}", it)
+                result.complete(AllowOrDeny.DENY)
+            }
             return result
         }
 
@@ -983,7 +980,12 @@ object ClintExtensions {
         ): GeckoResult<AllowOrDeny>? {
             if (isAutoAllowedBuiltIn(extension)) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             val result = GeckoResult<AllowOrDeny>()
-            enqueue(ExtensionPrompt.Optional(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
+            runCatching {
+                enqueue(ExtensionPrompt.Optional(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
+            }.onFailure {
+                recordCallbackFailure("prompt.onOptionalPrompt:${extension.id}", it)
+                result.complete(AllowOrDeny.DENY)
+            }
             return result
         }
     }
