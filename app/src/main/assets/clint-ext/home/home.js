@@ -534,7 +534,7 @@
         return { status: "NETWORK_ERROR", items: [], message: "来源跳转到其他域名，未显示结果。" };
       }
       if (response.status === 403) {
-        // Read the original body with a cap. The old clone().text() left
+        // Read the original body with a cap. Cloning the response left
         // the original stream unread, pinning the connection.
         const errorPage = await readResponseText(response, MAX_ERROR_BYTES)
           .then(result => result.text).catch(() => "");
