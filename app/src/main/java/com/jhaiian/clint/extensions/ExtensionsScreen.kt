@@ -396,7 +396,7 @@ private fun AdBlockerStatusCard() {
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
-            if (status.state != "pending") {
+            run { // retry always available, incl. stuck pending
                 Row(
                     Modifier
                         .padding(top = 12.dp)

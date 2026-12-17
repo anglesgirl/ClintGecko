@@ -317,7 +317,7 @@ object ClintExtensions {
     fun onSessionCreated(session: GeckoSession) {
         synchronized(sessions) { sessions[session] = true }
         val c = controller ?: return
-        extensions.toList().forEach { info -> guard("onSessionCreated.attach:${info.id}") { attach(session, info.raw) } }
+        extensions.toList().filter { it.id != BUILT_IN_ID }.forEach { info -> guard("onSessionCreated.attach:${info.id}") { attach(session, info.raw) } }
         if (session === activeSession && session.isOpen) ignoreErrors { c.setTabActive(session, true) }
     }
 
