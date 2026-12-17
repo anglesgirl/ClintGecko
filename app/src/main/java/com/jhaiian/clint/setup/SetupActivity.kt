@@ -205,8 +205,15 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
         uiState.addonRequests = uiState.addonRequests + addon.id
         writeChoices(complete = false)
         ignoreErrors {
-            ClintGecko.init(this)
-            ClintExtensions.install(addon.downloadUrl)
+            if (addon.id == com.jhaiian.clint.extensions.PinnedUblockConfig.ID) {
+                // uBlock ships inside the APK; the AMO download is blocked
+                // for CN IPs, so install the bundled signed XPI through
+                // this same wizard flow instead.
+                ClintGecko.installBundledUblockFromWizard(this)
+            } else {
+                ClintGecko.init(this)
+                ClintExtensions.install(addon.downloadUrl)
+            }
         }
     }
 

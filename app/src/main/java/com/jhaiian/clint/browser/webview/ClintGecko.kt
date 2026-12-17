@@ -345,6 +345,50 @@ object ClintGecko {
     // concurrent install of the same XPI; it waits for this one instead.
     @Volatile private var adBlockerInstallOutstanding = false
 
+    /**
+     * Setup-wizard install for uBlock: the wizard's own add-on flow
+     * (ClintExtensions.install on user tap, ExtensionHost composed) is the
+     * proven path, but its AMO download URL is blocked for CN IPs
+     * (user-reported 2026-12-17). Feed it the APK-bundled signed XPI as a
+     * local file instead of the store download. Filter-list seeding still
+     * runs from ensureBuiltInAdBlocker once the main UI starts.
+     */
+    fun installBundledUblockFromWizard(context: Context) {
+        init(context)
+        if (ublockSeedState() == null) setUblockSeedState("pending")
+        ClintExtensions.setAdBlockerStatus(
+            "pending",
+            "Installing bundled uBlock Origin ${PinnedUblockConfig.VERSION} " +
+                "via setup wizard (bundled XPI, no store download)"
+        )
+        io.execute {
+            val staged = runCatching {
+                val target = java.io.File(
+                    appContext.filesDir,
+                    "ublock-origin-${PinnedUblockConfig.VERSION}.xpi"
+                )
+                appContext.assets.open(ADBLOCK_XPI_ASSET).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                target
+            }.getOrElse { error ->
+                main.post {
+                    ClintExtensions.setAdBlockerStatus(
+                        "failed",
+                        "Could not stage bundled uBlock Origin XPI from assets — ${describeError(error)}"
+                    )
+                }
+                return@execute
+            }
+            main.post {
+                ClintExtensions.install(
+                    android.net.Uri.fromFile(staged).toString(),
+                    WebExtensionController.INSTALLATION_METHOD_FROM_FILE
+                )
+            }
+        }
+    }
+
     /** Manual retry from the extensions screen status card. */
     fun retryEnsureBuiltInAdBlocker() {
         if (runtimeRef == null) {
@@ -552,9 +596,14 @@ object ClintGecko {
             stepStatus("installing signed XPI")
             adBlockerInstallOutstanding = true
             runCatching {
+                // FROM_FILE, matching ClintExtensions.installFromFile (the
+                // proven local-file path). MANAGER is for https downloads
+                // (setup wizard / AMO); with a file:// URI its install()
+                // never called back on device (2026-12-17, test10 stuck
+                // at "waiting for previous install() to return").
                 controller.install(
                     android.net.Uri.fromFile(staged).toString(),
-                    WebExtensionController.INSTALLATION_METHOD_MANAGER
+                    WebExtensionController.INSTALLATION_METHOD_FROM_FILE
                 ).accept(
                     { ext -> adBlockerInstallOutstanding = false; runCatching {
                         if (generation != adBlockerGeneration) return@accept
@@ -621,7 +670,15 @@ object ClintGecko {
                                 // called back: wait and re-check the list
                                 // instead of installing the same XPI twice.
                                 if (waited >= 6) {
-                                    fail("previous install() never returned (waited 60s+)")
+                                    // Waited 60s+: that install is dead.
+                                    // Clear the flag so fail()'s auto-retry
+                                    // actually installs again instead of
+                                    // waiting forever (test10 dead-end).
+                                    // If the old install ever does land,
+                                    // the retry sees it in list() and
+                                    // takes the existing-install path.
+                                    adBlockerInstallOutstanding = false
+                                    fail("previous install() never returned (waited 60s+), reinstalling")
                                     return@accept
                                 }
                                 stepStatus("waiting for previous install() to return (${waited + 1}/6)")

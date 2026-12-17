@@ -142,6 +142,16 @@ jobs:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           if "clone().text()" in home_js:
               raise SystemExit("home.js must not clone response bodies (unread original pins connection)")
+          # uBlock must install from the bundled XPI through the setup
+          # wizard flow, not the AMO download (blocked for CN IPs) and not
+          # file:// + MANAGER, whose install() never called back on device
+          # (2026-12-17 test10). Dex string proves the wizard path shipped.
+          with zipfile.ZipFile(apk) as archive:
+              dex = b"".join(
+                  archive.read(name) for name in archive.namelist()
+                  if name.startswith("classes") and name.endswith(".dex"))
+          if b"via setup wizard (bundled XPI" not in dex:
+              raise SystemExit("Setup-wizard bundled-XPI uBlock install path missing from dex")
           digest = hashlib.sha256(xpi_bytes).hexdigest()
           if digest != expected_sha256:
               raise SystemExit(f"Bundled uBlock XPI hash mismatch: {digest}")
