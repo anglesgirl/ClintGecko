@@ -137,7 +137,15 @@ jobs:
                          # new fetches, 30-minute expiry (2026-12-17).
                          "SEARCH_STATE_TTL_MS = 30 * 60 * 1000",
                          "persistSearchState", "restoreSearchState",
-                         "clearPersistedSearchState"):
+                         "clearPersistedSearchState",
+                         # Movie page (2026-12-17): collection-site JSON
+                         # APIs, m3u8 episode group selection (never the
+                         # share-page group), in-page detail/player,
+                         # per-mode persisted results.
+                         "DEFAULT_MOVIE_SOURCES", "cj.lziapi.com",
+                         "bfzyapi.com", "parseVodApi", "parseHuarenSuggest",
+                         "openMovieDetail", "clint-movie-search-state-v1",
+                         "clint-movie-sources-v1"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           if "clone().text()" in home_js:

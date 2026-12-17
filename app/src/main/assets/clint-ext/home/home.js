@@ -27,7 +27,10 @@
   // return trip re-renders locally with zero new requests. A new search
   // overwrites it, closing the panel clears it, and it expires after
   // 30 minutes so stale results never greet a fresh session.
-  const SEARCH_STATE_KEY = "clint-home-search-state-v1";
+  const SEARCH_STATE_KEYS = {
+    av: "clint-home-search-state-v1",
+    movie: "clint-movie-search-state-v1"
+  };
   const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
   const EMPTY_MARKERS = ["no results", "no result", "未找到", "没有结果", "无结果", "検索結果がありません"];
   const fc2Code = /^FC2[-_ ]*(?:PPV[-_ ]*)?(\d{5,10})$/i;
@@ -50,6 +53,59 @@
     { id: "rou_video", name: "ROU · 影片", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
     { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" }
   ];
+
+  // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
+  // api.php/provide/vod) return title/cover/episode m3u8 directly, no
+  // HTML parsing, no verification wall. Domains rotate often, so the
+  // list is overridable without a rebuild via localStorage
+  // "clint-movie-sources-v1": [{"id":"lz","name":"量子","api":"https://…/api.php/provide/vod/"}]
+  // CSP connect-src in index.html must also cover any replacement host.
+  const MOVIE_SOURCES_KEY = "clint-movie-sources-v1";
+  const DEFAULT_MOVIE_SOURCES = [
+    { id: "lz", name: "量子", kind: "vod", host: "cj.lziapi.com", api: "https://cj.lziapi.com/api.php/provide/vod/" },
+    { id: "bf", name: "暴风", kind: "vod", host: "bfzyapi.com", api: "http://bfzyapi.com/api.php/provide/vod/" },
+    { id: "ff", name: "非凡", kind: "vod", host: "cj.ffzyapi.com", api: "http://cj.ffzyapi.com/api.php/provide/vod/" },
+    { id: "360zy", name: "360zy", kind: "vod", host: "360zy.com", api: "https://360zy.com/api.php/provide/vod/" },
+    { id: "modu", name: "魔都", kind: "vod", host: "caiji.moduapi.cc", api: "http://caiji.moduapi.cc/api.php/provide/vod/" },
+    { id: "ikun", name: "ikun", kind: "vod", host: "ikunzyapi.com", api: "http://ikunzyapi.com/api.php/provide/vod/" },
+    { id: "ry", name: "如意", kind: "vod", host: "cj.rycjapi.com", api: "http://cj.rycjapi.com/api.php/provide/vod/" },
+    { id: "hongniu", name: "红牛", kind: "vod", host: "hongniuzy2.com", api: "http://hongniuzy2.com/api.php/provide/vod/" },
+    { id: "uku", name: "U酷", kind: "vod", host: "api.ukuapi.com", api: "http://api.ukuapi.com/api.php/provide/vod/" },
+    { id: "huaren", name: "华人直播", kind: "huaren", host: "huaren.live", api: "https://huaren.live/index.php/ajax/suggest" }
+  ];
+
+  function loadMovieSources() {
+    try {
+      const raw = localStorage.getItem(MOVIE_SOURCES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(entry => entry &&
+            typeof entry.id === "string" && /^[a-z0-9_-]{1,32}$/i.test(entry.id) &&
+            typeof entry.name === "string" && entry.name.trim() &&
+            typeof entry.api === "string" && /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(entry.api))
+            .map(entry => ({
+              id: entry.id,
+              name: entry.name.slice(0, 32),
+              kind: entry.kind === "huaren" ? "huaren" : "vod",
+              host: new URL(entry.api).hostname.toLowerCase(),
+              api: entry.api
+            }));
+          if (valid.length > 0) return valid;
+        }
+      }
+    } catch (_) {}
+    return DEFAULT_MOVIE_SOURCES;
+  }
+
+  const movieSites = loadMovieSources();
+  let mode = "av";
+  function activeSites() {
+    return mode === "movie" ? movieSites : sites;
+  }
+  function searchStateKey() {
+    return SEARCH_STATE_KEYS[mode];
+  }
 
   let generation = 0;
   let activeQuery = "";
@@ -80,11 +136,15 @@
             title: item.title,
             url: item.url,
             code: item.code || null,
-            imageUrl: item.imageUrl || ""
+            imageUrl: item.imageUrl || "",
+            meta: item.meta || "",
+            episodes: Array.isArray(item.episodes)
+              ? item.episodes.slice(0, 300).map(ep => ({ name: ep.name, url: ep.url }))
+              : []
           }))
         };
       });
-      localStorage.setItem(SEARCH_STATE_KEY, JSON.stringify({
+      localStorage.setItem(searchStateKey(), JSON.stringify({
         v: 1,
         savedAt: Date.now(),
         query: activeQuery,
@@ -99,7 +159,7 @@
   }
 
   function clearPersistedSearchState() {
-    try { localStorage.removeItem(SEARCH_STATE_KEY); } catch (_) {}
+    try { localStorage.removeItem(searchStateKey()); } catch (_) {}
   }
 
   function sanitizeSavedResult(site, raw) {
@@ -108,16 +168,26 @@
     const items = [];
     for (const item of raw.items.slice(0, 60)) {
       if (!item || typeof item.title !== "string" || typeof item.url !== "string") continue;
-      if (!allowsUrl(item.url, site)) continue;
+      const episodes = Array.isArray(item.episodes)
+        ? item.episodes.slice(0, 300)
+            .filter(ep => ep && typeof ep.name === "string" && isEpisodeUrl(ep.url))
+            .map(ep => ({ name: ep.name.slice(0, 64), url: ep.url }))
+        : [];
+      // Movie items open the in-page detail/episode view; their url is
+      // just the first episode on an arbitrary CDN host. AV items must
+      // stay on the source host as before.
+      if (episodes.length === 0 && !allowsUrl(item.url, site)) continue;
       let imageUrl = "";
-      if (typeof item.imageUrl === "string" && item.imageUrl.startsWith("https://")) {
+      if (typeof item.imageUrl === "string" && /^https?:\/\//.test(item.imageUrl)) {
         imageUrl = item.imageUrl;
       }
       items.push({
         title: item.title.slice(0, 300),
-        url: item.url,
+        url: episodes.length > 0 ? episodes[0].url : item.url,
         code: typeof item.code === "string" ? item.code.slice(0, 64) : null,
-        imageUrl
+        imageUrl,
+        meta: typeof item.meta === "string" ? item.meta.slice(0, 200) : "",
+        episodes
       });
     }
     return {
@@ -132,7 +202,7 @@
 
   function loadPersistedSearchState() {
     let raw = null;
-    try { raw = localStorage.getItem(SEARCH_STATE_KEY); } catch (_) {}
+    try { raw = localStorage.getItem(searchStateKey()); } catch (_) {}
     if (!raw) return null;
     let state = null;
     try { state = JSON.parse(raw); } catch (_) {}
@@ -153,7 +223,7 @@
     const state = loadPersistedSearchState();
     if (!state) return;
     const selected = state.selectedIds
-      .map(id => sites.find(site => site.id === id))
+      .map(id => activeSites().find(site => site.id === id))
       .filter(Boolean);
     if (selected.length === 0) {
       clearPersistedSearchState();
@@ -169,7 +239,7 @@
       selectedCheckboxes().forEach(checkbox => {
         checkbox.checked = selected.some(site => site.id === checkbox.dataset.sourceId);
       });
-      searchHeading.textContent = `综合搜索：${state.query}`;
+      searchHeading.textContent = `${mode === "movie" ? "电影搜索" : "综合搜索"}：${state.query}`;
       resultsPanel.hidden = false;
       selected.forEach(site => {
         const card = makeCard(site);
@@ -273,9 +343,101 @@
     return host === root || host.endsWith(`.${root}`);
   }
 
+  function isEpisodeUrl(raw) {
+    if (typeof raw !== "string") return false;
+    let url;
+    try { url = new URL(raw); } catch (_) { return false; }
+    if (!(url.protocol === "https:" || url.protocol === "http:") || url.username || url.password) return false;
+    return /\.m3u8$/i.test(url.pathname);
+  }
+
+  // MacCMS collection API: vod_play_from / vod_play_url hold parallel
+  // source groups separated by "$$$"; episodes inside a group are
+  // "name$url" joined by "#". Quantum/Feifan put a share-page group
+  // first and the direct m3u8 group (lzm3u8/ffm3u8) second, so pick
+  // the group whose episodes are actually .m3u8 links.
+  function parseVodApi(payload, site) {
+    if (!payload || !Array.isArray(payload.list)) {
+      return { status: "PARSE_ERROR", items: [], message: "采集接口没有返回可识别的数据。" };
+    }
+    if (payload.list.length === 0) {
+      return { status: "EMPTY", items: [], message: "该来源没有匹配结果。" };
+    }
+    const items = [];
+    for (const vod of payload.list.slice(0, 20)) {
+      if (!vod || typeof vod !== "object") continue;
+      const title = String(vod.vod_name || "").trim();
+      if (!title) continue;
+      const fromGroups = String(vod.vod_play_from || "").split("$$$");
+      const urlGroups = String(vod.vod_play_url || "").split("$$$");
+      let episodes = [];
+      let bestScore = -1;
+      urlGroups.forEach((group, index) => {
+        const eps = group.split("#").map(part => {
+          const cut = part.indexOf("$");
+          if (cut < 0) return null;
+          const name = part.slice(0, cut).trim() || "正片";
+          const url = part.slice(cut + 1).trim();
+          return isEpisodeUrl(url) ? { name: name.slice(0, 64), url } : null;
+        }).filter(Boolean);
+        const from = (fromGroups[index] || "").toLowerCase();
+        const score = eps.length === 0 ? -1 : (from.includes("m3u8") ? 1000 : 0) + eps.length;
+        if (score > bestScore) {
+          bestScore = score;
+          episodes = eps;
+        }
+      });
+      if (episodes.length === 0) continue;
+      let imageUrl = "";
+      const pic = String(vod.vod_pic || "").trim();
+      if (/^https?:\/\//.test(pic)) imageUrl = pic;
+      const meta = [vod.vod_year, vod.type_name, vod.vod_remarks]
+        .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      items.push({
+        title: title.slice(0, 300),
+        url: episodes[0].url,
+        code: null,
+        imageUrl,
+        meta: meta.slice(0, 200),
+        episodes: episodes.slice(0, 300)
+      });
+    }
+    if (items.length === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "接口有数据，但没有可直链播放的 m3u8 分集。" };
+    }
+    const total = Number(payload.total);
+    return {
+      status: "SUCCESS",
+      items,
+      message: `找到 ${items.length} 条结果${Number.isFinite(total) && total > items.length ? `（共 ${total} 条，仅显示前 ${items.length} 条）` : ""}。点标题看分集。`
+    };
+  }
+
+  function parseHuarenSuggest(payload, site) {
+    if (!payload || !Array.isArray(payload.list)) {
+      return { status: "PARSE_ERROR", items: [], message: "华人直播建议接口没有返回可识别的数据。" };
+    }
+    if (payload.list.length === 0) {
+      return { status: "EMPTY", items: [], message: "华人直播没有匹配结果。" };
+    }
+    const items = [];
+    for (const entry of payload.list.slice(0, 20)) {
+      const id = Number(entry?.id);
+      const title = String(entry?.name || "").trim();
+      if (!title || !Number.isInteger(id) || id <= 0) continue;
+      const url = `https://${site.host}/voddetail/${id}.html`;
+      if (!allowsUrl(url, site)) continue;
+      items.push({ title: title.slice(0, 300), url, code: null, imageUrl: "", meta: "点进详情页选集播放", episodes: [] });
+    }
+    if (items.length === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "华人直播返回数据，但没有可用条目。" };
+    }
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
+  }
+
   function createSourceControls() {
     const fragment = document.createDocumentFragment();
-    sites.forEach(site => {
+    activeSites().forEach(site => {
       const label = document.createElement("label");
       label.className = "source-option";
       const checkbox = document.createElement("input");
@@ -437,6 +599,22 @@
         code.className = "source-result-code";
         code.textContent = `番号：${item.code}`;
         content.append(code);
+      }
+      if (item.meta) {
+        const meta = document.createElement("span");
+        meta.className = "source-result-code";
+        meta.textContent = item.episodes?.length > 1
+          ? `${item.meta} · 共 ${item.episodes.length} 集`
+          : item.meta;
+        content.append(meta);
+      }
+      if (item.episodes?.length > 0) {
+        link.href = "#";
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          persistSearchState();
+          openMovieDetail(site, item);
+        });
       }
       link.append(content);
       card.list.append(link);
@@ -657,7 +835,95 @@
     }
   }
 
+  const movieDetail = document.getElementById("movie-detail");
+  const movieDetailTitle = document.getElementById("movie-detail-title");
+  const movieDetailMeta = document.getElementById("movie-detail-meta");
+  const moviePlayer = document.getElementById("movie-player");
+  const moviePlayerOpen = document.getElementById("movie-player-open");
+  const movieEpisodes = document.getElementById("movie-episodes");
+
+  function openMovieDetail(site, item) {
+    movieDetailTitle.textContent = item.title;
+    movieDetailMeta.textContent =
+      `${site.name}${item.meta ? ` · ${item.meta}` : ""} · 共 ${item.episodes.length} 集`;
+    movieEpisodes.replaceChildren();
+    item.episodes.forEach((episode, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "episode-button";
+      button.textContent = episode.name;
+      button.addEventListener("click", () => {
+        movieEpisodes.querySelectorAll(".episode-button.active")
+          .forEach(active => active.classList.remove("active"));
+        button.classList.add("active");
+        moviePlayerOpen.href = episode.url;
+        moviePlayer.src = episode.url;
+        moviePlayer.play().catch(() => {
+          report("页内播放未启动，可用下方链接在新标签打开当前集。", true);
+        });
+      });
+      movieEpisodes.append(button);
+      if (index === 0) {
+        button.classList.add("active");
+        moviePlayerOpen.href = episode.url;
+        moviePlayer.src = episode.url;
+      }
+    });
+    movieDetail.hidden = false;
+    movieDetail.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function closeMovieDetail() {
+    moviePlayer.pause();
+    moviePlayer.removeAttribute("src");
+    moviePlayer.load();
+    movieDetail.hidden = true;
+    resultsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Collection APIs send no CORS headers and several are http-only;
+  // the extension page's <all_urls> host permission covers the fetch,
+  // and index.html CSP connect-src lists each API host. Content-Type
+  // is often text/html even for JSON, so parse the body regardless.
+  async function fetchMovieSource(site, query, signal) {
+    const requestUrl = site.kind === "huaren"
+      ? `${site.api}?mid=1&wd=${encodeParam(query)}&limit=20`
+      : `${site.api}?ac=videolist&wd=${encodeParam(query)}`;
+    if (!allowsUrl(requestUrl, site)) {
+      return { status: "PARSE_ERROR", items: [], message: "接口网址不在允许的来源域名。" };
+    }
+    let response = null;
+    try {
+      response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "omit" });
+      throwIfAborted(signal);
+      if (response.status === 429) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: "来源暂时限制查询，请稍后重试。" };
+      }
+      if (!response.ok) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
+      }
+      const body = await readResponseText(response, MAX_HTML_BYTES);
+      if (body.tooLarge) {
+        return { status: "PARSE_ERROR", items: [], message: "接口数据超过安全解析上限。" };
+      }
+      let payload;
+      try { payload = JSON.parse(body.text); } catch (_) {
+        return { status: "PARSE_ERROR", items: [], message: "接口未返回 JSON 数据（可能被验证页拦截）。" };
+      }
+      throwIfAborted(signal);
+      return site.kind === "huaren" ? parseHuarenSuggest(payload, site) : parseVodApi(payload, site);
+    } catch (error) {
+      await cancelResponseBody(response);
+      throw error;
+    }
+  }
+
   async function fetchAndParse(site, query, signal) {
+    if (site.kind === "vod" || site.kind === "huaren") {
+      return fetchMovieSource(site, query, signal);
+    }
     const normalizedQuery = normalizeCode(query) || query.trim();
     const openUrl = site.makeUrl(normalizedQuery);
     const requestUrl = site.apiUrl ? site.apiUrl(normalizedQuery) : openUrl;
@@ -894,7 +1160,7 @@
 
   function searchAll(query) {
     const selected = Array.from(sourceControls.querySelectorAll("input[type=checkbox]:checked"))
-      .map(checkbox => sites.find(site => site.id === checkbox.dataset.sourceId))
+      .map(checkbox => activeSites().find(site => site.id === checkbox.dataset.sourceId))
       .filter(Boolean);
     if (selected.length === 0) {
       report("请至少选择一个搜索来源。", true);
@@ -909,7 +1175,7 @@
     searchDeadline = Date.now() + SEARCH_BUDGET_MS;
     const thisGeneration = generation;
     sourceResults.replaceChildren();
-    searchHeading.textContent = `综合搜索：${query}`;
+    searchHeading.textContent = `${mode === "movie" ? "电影搜索" : "综合搜索"}：${query}`;
     resultsPanel.hidden = false;
     selected.forEach(site => {
       const card = makeCard(site);
@@ -935,6 +1201,52 @@
   function selectedCheckboxes() {
     return sourceControls.querySelectorAll("input[type=checkbox]");
   }
+
+  const MODE_KEY = "clint-home-mode-v1";
+  function setMode(nextMode, restore = true) {
+    if (nextMode !== "av" && nextMode !== "movie") return;
+    generation++;
+    cancelSearchWork();
+    closeMovieDetailQuiet();
+    mode = nextMode;
+    try { localStorage.setItem(MODE_KEY, mode); } catch (_) {}
+    document.getElementById("mode-av").classList.toggle("active", mode === "av");
+    document.getElementById("mode-movie").classList.toggle("active", mode === "movie");
+    document.getElementById("mode-av").setAttribute("aria-selected", String(mode === "av"));
+    document.getElementById("mode-movie").setAttribute("aria-selected", String(mode === "movie"));
+    input.placeholder = mode === "movie" ? "输入电影或电视剧名…" : "输入番号或搜索关键词…";
+    document.getElementById("movie-sites").hidden = mode !== "movie";
+    results.clear();
+    cards.clear();
+    selectedSites = [];
+    activeQuery = "";
+    sourceResults.replaceChildren();
+    resultsPanel.hidden = true;
+    createSourceControls();
+    report("");
+    if (restore) restoreSearchState();
+  }
+
+  function closeMovieDetailQuiet() {
+    if (movieDetail.hidden) return;
+    moviePlayer.pause();
+    moviePlayer.removeAttribute("src");
+    moviePlayer.load();
+    movieDetail.hidden = true;
+  }
+
+  document.getElementById("mode-av").addEventListener("click", () => {
+    if (mode !== "av") setMode("av");
+  });
+  document.getElementById("mode-movie").addEventListener("click", () => {
+    if (mode !== "movie") setMode("movie");
+  });
+  document.getElementById("movie-detail-close").addEventListener("click", closeMovieDetail);
+  input.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    const query = currentQuery();
+    if (query !== null) searchAll(query);
+  });
 
   createSourceControls();
   document.getElementById("search-select-all").addEventListener("click", () => {
@@ -972,5 +1284,11 @@
     if (document.visibilityState === "hidden") persistSearchState();
   });
 
-  restoreSearchState();
+  let savedMode = "av";
+  try { savedMode = localStorage.getItem(MODE_KEY) || "av"; } catch (_) {}
+  if (savedMode === "movie") {
+    setMode("movie");
+  } else {
+    restoreSearchState();
+  }
 })();

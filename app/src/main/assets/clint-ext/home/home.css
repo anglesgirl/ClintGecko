@@ -85,3 +85,13 @@ footer a { color: #d9b8ff; }
   .source-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .source-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.mode-tab { min-height: 42px; border: 1px solid #5a486d; border-radius: 12px; background: #201b25; color: #d9c7ef; font: inherit; font-size: 14px; font-weight: 800; }
+.mode-tab.active { background: #bb86fc; color: #24152b; border-color: #bb86fc; }
+.movie-detail { margin-bottom: 20px; }
+.movie-player { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; }
+.movie-player-note { margin: 7px 2px 10px; color: #aaa; font-size: 11px; }
+.movie-player-note a { color: #d9b8ff; }
+.episode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.episode-button { min-height: 38px; padding: 6px 4px; border: 1px solid #453850; border-radius: 9px; background: #25202b; color: #eee; font: inherit; font-size: 12px; overflow-wrap: anywhere; }
+.episode-button.active { background: #bb86fc; color: #24152b; border-color: #bb86fc; font-weight: 800; }
