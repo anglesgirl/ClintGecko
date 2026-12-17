@@ -535,7 +535,7 @@ object ClintExtensions {
             { error ->
                 if (isUblock) logAdBlockerTiming(
                     "ClintExtensions.install() error callback: " +
-                        "${error.javaClass.name}: ${error.message}"
+                        "${error?.javaClass?.name}: ${error?.message}"
                 )
                 installsInFlight = (installsInFlight - 1).coerceAtLeast(0)
                 refresh()
