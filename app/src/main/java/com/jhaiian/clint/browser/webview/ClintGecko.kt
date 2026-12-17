@@ -244,10 +244,18 @@ object ClintGecko {
         step("extensionsInit") { ClintExtensions.init(appContext, runtime) }
         step("installExtension") { installExtension() }
         step("ensureBuiltInAdBlocker") {
-            // Never touch extension installation during startup: defer until
-            // well after first frame so a bad install path cannot take the
-            // whole app down on open (test3 crash-on-open).
-            main.postDelayed({ runCatching { ensureBuiltInAdBlocker() } }, 4000L)
+            // Round 12 (user order 2026-12-17): install right after the
+            // setup wizard completes, no self-imposed delay. The old 4s
+            // deferral (test3 crash-on-open era) is gone; crash safety now
+            // comes from the full-chain runCatching isolation, not waiting.
+            // During the wizard itself (setup not complete) do not race the
+            // wizard's own add-on flow; finishSetup() triggers it instead.
+            if (startupPrefs.getBoolean("setup_complete", false)) {
+                ClintExtensions.beginAdBlockerTiming("app launch (setup already complete)")
+                main.post { runCatching { ensureBuiltInAdBlocker() } }
+            } else {
+                ClintExtensions.beginAdBlockerTiming("runtime init during setup wizard; install deferred to wizard completion")
+            }
         }
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
         io.execute {
@@ -353,8 +361,25 @@ object ClintGecko {
      * local file instead of the store download. Filter-list seeding still
      * runs from ensureBuiltInAdBlocker once the main UI starts.
      */
-    fun installBundledUblockFromWizard(context: Context) {
+    private fun tlog(step: String) {
+        runCatching { ClintExtensions.logAdBlockerTiming(step) }
+    }
+
+    /**
+     * Setup wizard just completed: install/verify bundled uBlock NOW
+     * (user order 2026-12-17), before the main UI settles, with the
+     * full-chain timing log running so any slowness is attributable.
+     */
+    fun onSetupComplete(context: Context) {
         init(context)
+        ClintExtensions.beginAdBlockerTiming("setup wizard completed")
+        main.post { runCatching { ensureBuiltInAdBlocker() } }
+    }
+
+    fun installBundledUblockFromWizard(context: Context) {
+        ClintExtensions.beginAdBlockerTiming("setup wizard uBlock tap")
+        init(context)
+        tlog("wizard: runtime init returned")
         if (ublockSeedState() == null) setUblockSeedState("pending")
         ClintExtensions.setAdBlockerStatus(
             "pending",
@@ -362,6 +387,7 @@ object ClintGecko {
                 "via setup wizard (bundled XPI, no store download)"
         )
         io.execute {
+            tlog("wizard: staging XPI from assets (io thread)")
             val staged = runCatching {
                 val target = java.io.File(
                     appContext.filesDir,
@@ -372,6 +398,7 @@ object ClintGecko {
                 }
                 target
             }.getOrElse { error ->
+                tlog("wizard: staging FAILED — ${describeError(error)}")
                 main.post {
                     ClintExtensions.setAdBlockerStatus(
                         "failed",
@@ -380,7 +407,9 @@ object ClintGecko {
                 }
                 return@execute
             }
+            tlog("wizard: XPI staged (${staged.length()} bytes)")
             main.post {
+                tlog("wizard: handing staged XPI to ClintExtensions.install")
                 ClintExtensions.install(
                     android.net.Uri.fromFile(staged).toString(),
                     WebExtensionController.INSTALLATION_METHOD_FROM_FILE
@@ -399,6 +428,7 @@ object ClintGecko {
         // bumping the generation makes the old attempt's callbacks no-ops,
         // and adBlockerInstallOutstanding prevents a duplicate install().
         adBlockerInFlight = false
+        ClintExtensions.beginAdBlockerTiming("manual retry from extensions screen")
         ensureBuiltInAdBlocker(attempt = 0)
     }
 
@@ -430,6 +460,7 @@ object ClintGecko {
         val controller = runtime.webExtensionController
         fun stepStatus(step: String) {
             if (generation != adBlockerGeneration) return
+            tlog("attempt ${attempt + 1}/3 step: $step")
             ClintExtensions.setAdBlockerStatus(
                 "pending",
                 "Installing bundled uBlock Origin ${PinnedUblockConfig.VERSION} " +
@@ -442,6 +473,7 @@ object ClintGecko {
             if (generation != adBlockerGeneration) return
             adBlockerInFlight = false
             val full = if (error != null) "$detail — ${describeError(error)}" else detail
+            tlog("FAILED attempt ${attempt + 1}/3: $full")
             Log.e(TAG, "Built-in uBlock Origin failed: $full", error)
             if (attempt < 2) {
                 val delayMs = 3000L * (attempt + 1)
@@ -465,6 +497,7 @@ object ClintGecko {
         }, 45_000L)
 
         fun finishOk(extension: WebExtension, detail: String) {
+            tlog("READY: $detail")
             adBlockerInFlight = false
             runCatching { UnsignedExtensionStore.forget(appContext, ADBLOCK_ID) }
             ClintExtensions.setAdBlockerStatus("ok", detail)
@@ -484,7 +517,9 @@ object ClintGecko {
         fun seedAndRestart(extension: WebExtension, seedAttempt: Int) {
             if (generation != adBlockerGeneration) return
             stepStatus("seeding default filter lists (uBlock filters group off, seed attempt ${seedAttempt + 1})")
+            tlog("seed RPC write call")
             seedUblockRpc(write = true) { res -> runCatching {
+                tlog("seed RPC write reply: error=${res?.optString("error")} after=${res?.optJSONArray("after")}")
                 if (generation != adBlockerGeneration) return@seedUblockRpc
                 val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
                 val after = res?.optJSONArray("after")?.let { array ->
@@ -498,8 +533,10 @@ object ClintGecko {
                     )
                     return@seedUblockRpc
                 }
+                tlog("seed restart: disable() call")
                 controller.disable(extension, WebExtensionController.EnableSource.USER).accept(
                     { disabled -> runCatching {
+                        tlog("seed restart: disable callback, enable() call")
                         if (generation != adBlockerGeneration) return@accept
                         controller.enable(
                             disabled ?: extension,
@@ -508,7 +545,9 @@ object ClintGecko {
                             { enabled -> runCatching {
                                 if (generation != adBlockerGeneration) return@accept
                                 val restarted = enabled ?: extension
+                                tlog("seed restart: enable callback, seed RPC verify call")
                                 seedUblockRpc(write = false) { verify -> runCatching {
+                                    tlog("seed RPC verify reply: after=${verify?.optJSONArray("after")}")
                                     if (generation != adBlockerGeneration) return@seedUblockRpc
                                     val current = verify?.optJSONArray("after")?.let { array ->
                                         (0 until array.length()).map { array.optString(it) }
@@ -605,7 +644,7 @@ object ClintGecko {
                     android.net.Uri.fromFile(staged).toString(),
                     WebExtensionController.INSTALLATION_METHOD_FROM_FILE
                 ).accept(
-                    { ext -> adBlockerInstallOutstanding = false; runCatching {
+                    { ext -> adBlockerInstallOutstanding = false; tlog("controller.install() callback id=${ext?.id} enabled=${ext?.metaData?.enabled}"); runCatching {
                         if (generation != adBlockerGeneration) return@accept
                         if (ext == null || ext.id != ADBLOCK_ID ||
                             ext.metaData.version != PinnedUblockConfig.VERSION
@@ -627,7 +666,7 @@ object ClintGecko {
                             )
                         }
                     }.onFailure { error -> fail("install callback crashed", error) } },
-                    { error -> adBlockerInstallOutstanding = false; fail("install(bundled uBlock Origin XPI) failed", error) }
+                    { error -> adBlockerInstallOutstanding = false; tlog("controller.install() error callback: ${describeError(error)}"); fail("install(bundled uBlock Origin XPI) failed", error) }
                 )
             }.onFailure { error -> adBlockerInstallOutstanding = false; fail("install(bundled uBlock Origin XPI) threw synchronously", error) }
         }
@@ -651,6 +690,7 @@ object ClintGecko {
                     main.post { fail("Could not stage bundled uBlock Origin XPI from assets", error) }
                     return@execute
                 }
+                tlog("XPI staged (${staged.length()} bytes)")
                 main.post {
                     if (generation != adBlockerGeneration) return@post
                     installStagedXpi(staged)
@@ -659,8 +699,10 @@ object ClintGecko {
         }
 
         runCatching {
+            tlog("controller.list() call (before install)")
             controller.list().accept(
                 { list -> runCatching {
+                    tlog("controller.list() callback: ${list.orEmpty().size} extensions, uBlock present=${list.orEmpty().any { it.id == ADBLOCK_ID }}")
                     if (generation != adBlockerGeneration) return@accept
                     val existing = list.orEmpty().firstOrNull { it.id == ADBLOCK_ID }
                     when {

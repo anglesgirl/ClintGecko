@@ -103,6 +103,58 @@ object ClintExtensions {
         }
     }
 
+    /** Full-chain timing log for the bundled uBlock install (round 12,
+     * user order 2026-12-17: log first, then decide how to fix the slow
+     * install). One line per step with elapsed + delta, persisted so it
+     * survives process death, shown on the status card with a copy button. */
+    var adBlockerTimingLog by mutableStateOf("")
+        private set
+    private var timingStartMs = 0L
+    private var timingLastMs = 0L
+
+    @Synchronized
+    fun beginAdBlockerTiming(origin: String) {
+        timingStartMs = SystemClock.elapsedRealtime()
+        timingLastMs = timingStartMs
+        adBlockerTimingLog =
+            "uBlock install timing ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}\n" +
+                "+0.000s (Δ0.000s) begin: $origin"
+        persistTimingLog()
+        android.util.Log.i("ClintGecko", adBlockerTimingLog)
+    }
+
+    @Synchronized
+    fun logAdBlockerTiming(step: String) {
+        if (timingStartMs == 0L) {
+            // Step arrived without a begin (e.g. wizard install raced the
+            // background path): start the clock here rather than drop it.
+            timingStartMs = SystemClock.elapsedRealtime()
+            timingLastMs = timingStartMs
+            adBlockerTimingLog =
+                "uBlock install timing ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}"
+        }
+        val now = SystemClock.elapsedRealtime()
+        val line = "+%.3fs (Δ%.3fs) %s".format(
+            (now - timingStartMs) / 1000.0,
+            (now - timingLastMs) / 1000.0,
+            step
+        )
+        timingLastMs = now
+        adBlockerTimingLog = (adBlockerTimingLog + "\n" + line).takeLast(6000)
+        persistTimingLog()
+        android.util.Log.i("ClintGecko", line)
+    }
+
+    private fun persistTimingLog() {
+        if (::appContext.isInitialized) {
+            runCatching {
+                PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                    .putString("adblocker_timing_log", adBlockerTimingLog)
+                    .commit()
+            }
+        }
+    }
+
     /** Last uncaught crash / guarded callback failure, persisted so it is
      * visible on the extensions screen even after a crash-on-open. */
     var lastCrash by mutableStateOf("")
@@ -134,6 +186,7 @@ object ClintExtensions {
     private fun loadAdBlockerStatus(prefs: android.content.SharedPreferences) {
         lastCrash = prefs.getString("last_crash_stack", "").orEmpty()
         lastCrashAtMs = prefs.getLong("last_crash_at", 0L)
+        adBlockerTimingLog = prefs.getString("adblocker_timing_log", "").orEmpty()
         val state = prefs.getString("adblocker_status_state", null) ?: return
         adBlockerStatus = AdBlockerStatus(
             state,
@@ -461,10 +514,16 @@ object ClintExtensions {
 
     fun install(uri: String, method: String? = WebExtensionController.INSTALLATION_METHOD_MANAGER) {
         val c = controller ?: return
+        val isUblock = uri.contains("ublock-origin", ignoreCase = true)
+        if (isUblock) logAdBlockerTiming("ClintExtensions.install() call (method=$method)")
         toastOnce("installing", R.string.ext_toast_installing)
         installsInFlight++
         c.install(uri, method).accept(
             { ext ->
+                if (isUblock) logAdBlockerTiming(
+                    "ClintExtensions.install() callback id=${ext?.id} " +
+                        "version=${ext?.metaData?.version} enabled=${ext?.metaData?.enabled}"
+                )
                 installsInFlight = (installsInFlight - 1).coerceAtLeast(0)
                 if (ext != null) {
                     register(ext)
@@ -474,6 +533,10 @@ object ClintExtensions {
                 refresh()
             },
             { error ->
+                if (isUblock) logAdBlockerTiming(
+                    "ClintExtensions.install() error callback: " +
+                        "${error.javaClass.name}: ${error.message}"
+                )
                 installsInFlight = (installsInFlight - 1).coerceAtLeast(0)
                 refresh()
                 if ((error as? WebExtension.InstallException)?.code == ErrorCodes.ERROR_SIGNEDSTATE_REQUIRED) {
@@ -992,6 +1055,9 @@ object ClintExtensions {
 
     private val addonDelegate = object : WebExtensionController.AddonManagerDelegate {
         override fun onInstalled(extension: WebExtension) {
+            if (extension.id == ClintGecko.ADBLOCK_ID) {
+                logAdBlockerTiming("AddonManagerDelegate.onInstalled (uBlock background started)")
+            }
             guard("addon.onInstalled:${extension.id}") {
                 if (isBuiltIn(extension)) return@guard
                 val alreadyInstalled = extensions.any { it.id == extension.id }

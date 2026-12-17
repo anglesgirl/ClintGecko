@@ -220,6 +220,9 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
     fun finishSetup() {
         if (isFinishing) return
         writeChoices(complete = true)
+        // Wizard done: install/verify bundled uBlock immediately (round 12),
+        // isolated so it can never block entering the main UI.
+        ignoreErrors { ClintGecko.onSetupComplete(this) }
         if (ClintGecko.isRuntimeReady()) {
             SecureDns.apply(this)
             PrivacyPrefs.applyGeckoPrefs(this)

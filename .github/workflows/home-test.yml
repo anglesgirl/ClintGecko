@@ -152,6 +152,14 @@ jobs:
                   if name.startswith("classes") and name.endswith(".dex"))
           if b"via setup wizard (bundled XPI" not in dex:
               raise SystemExit("Setup-wizard bundled-XPI uBlock install path missing from dex")
+          # Round 12: wizard-completion trigger + full-chain timing log
+          # must ship (user order 2026-12-17: install right after wizard,
+          # log every step before optimizing blind).
+          for needle in (b"setup wizard completed", b"uBlock install timing",
+                         b"controller.install() callback", b"seed RPC write call",
+                         b"Copy timing log"):
+              if needle not in dex:
+                  raise SystemExit(f"uBlock timing-log wiring missing from dex: {needle}")
           digest = hashlib.sha256(xpi_bytes).hexdigest()
           if digest != expected_sha256:
               raise SystemExit(f"Bundled uBlock XPI hash mismatch: {digest}")

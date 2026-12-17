@@ -162,6 +162,7 @@ fun ExtensionsScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) { AutoUpdateCard() }
                     if (extensions.none { it.id == PinnedUblockConfig.ID } ||
                         ClintExtensions.lastCrash.isNotBlank() ||
+                        ClintExtensions.adBlockerTimingLog.isNotBlank() ||
                         ClintExtensions.adBlockerStatus.state == "failed"
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { AdBlockerStatusCard() }
@@ -395,6 +396,53 @@ private fun AdBlockerStatusCard() {
                     lineHeight = 14.sp,
                     modifier = Modifier.padding(top = 4.dp)
                 )
+            }
+            if (ClintExtensions.adBlockerTimingLog.isNotBlank()) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Text(
+                    "Install timing log",
+                    color = colors.secondaryText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Text(
+                    ClintExtensions.adBlockerTimingLog,
+                    color = colors.secondaryText,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Row(
+                    Modifier
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.cardBackground)
+                        .clickable {
+                            val clipboard = context.getSystemService(
+                                android.content.Context.CLIPBOARD_SERVICE
+                            ) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(
+                                android.content.ClipData.newPlainText(
+                                    "uBlock install timing",
+                                    ClintExtensions.adBlockerTimingLog
+                                )
+                            )
+                            android.widget.Toast.makeText(
+                                context, "Timing log copied", android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Copy timing log",
+                        color = colors.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
             run { // retry always available, incl. stuck pending
                 Row(
