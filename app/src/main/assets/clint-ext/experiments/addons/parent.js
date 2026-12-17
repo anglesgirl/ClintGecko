@@ -27,7 +27,10 @@ this.clintAddons = class extends ExtensionAPI {
         // configures it gives factory defaults without the group; the
         // caller restarts uBlock afterwards so it reloads the selection.
         // write=false only reads the current selection back for verify.
-        async seedFilterLists(id, lists, write) {
+        // merge=true appends lists to the current selection instead of
+        // replacing it (one-time CHN-0 addition for already-seeded
+        // installs, 2026-12-17; user choices are never overwritten).
+        async seedFilterLists(id, lists, write, merge) {
           try {
             const { ExtensionStorageIDB } = ChromeUtils.importESModule(
               "resource://gre/modules/ExtensionStorageIDB.sys.mjs"
@@ -43,7 +46,10 @@ this.clintAddons = class extends ExtensionAPI {
                 ? before.selectedFilterLists
                 : null;
             if (write) {
-              await conn.set({ selectedFilterLists: lists });
+              const next = merge
+                ? [...new Set([...(beforeLists || []), ...lists])]
+                : lists;
+              await conn.set({ selectedFilterLists: next });
             }
             const after = await conn.get();
             const afterLists =

@@ -11,14 +11,21 @@ internal object PinnedUblockConfig {
      * (see ClintGecko.maybeSeedUblockFilterLists). Deliberately excludes the
      * whole "uBlock filters" group (ublock-filters/-badware/-privacy/
      * -unbreak/-quick-fixes): its cosmetic rules hide the 7mm player and
-     * break playback (user-verified 2026-12-16). Keep in sync with
-     * assets/clint-default-config.json defaultFilterLists; CI asserts both.
+     * break playback (user-verified 2026-12-16). CHN-0 (AdGuard Chinese)
+     * added 2026-12-17 by user order: without it many Chinese-site ads
+     * survive. Keep in sync with assets/clint-default-config.json
+     * defaultFilterLists; CI asserts both.
      */
     val DEFAULT_FILTER_LISTS = listOf(
         "easylist",
         "adguard-mobile",
         "easyprivacy",
         "urlhaus-1",
-        "plowe-0"
+        "plowe-0",
+        "CHN-0"
     )
+
+    /** One-time append-only addition for installs seeded before CHN-0
+     * joined the factory defaults (2026-12-17). */
+    const val CHN_LIST_ID = "CHN-0"
 }

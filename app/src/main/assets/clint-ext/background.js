@@ -570,7 +570,7 @@
     var res = null;
     try {
       if (browser.clintAddons && browser.clintAddons.seedFilterLists) {
-        res = await browser.clintAddons.seedFilterLists(m.extId, m.lists || [], !!m.write);
+        res = await browser.clintAddons.seedFilterLists(m.extId, m.lists || [], !!m.write, !!m.merge);
       } else {
         res = { error: "unavailable" };
       }

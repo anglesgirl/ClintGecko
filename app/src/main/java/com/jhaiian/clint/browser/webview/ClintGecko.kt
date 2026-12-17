@@ -123,6 +123,9 @@ object ClintGecko {
     // selection is verified in uBlock storage (or immediately for installs
     // that predate seeding, whose user settings must not be touched).
     private const val PREF_UBLOCK_SEED_STATE = "ublock_filter_seed_state"
+    // One-time append-only CHN-0 (AdGuard Chinese) addition for installs
+    // seeded before it joined the factory defaults (2026-12-17).
+    private const val PREF_UBLOCK_CHN_MERGE_DONE = "ublock_chn_merge_done"
     private const val SEED_RPC_TIMEOUT_MS = 20000L
 
     @Volatile var foregroundView: WeakReference<ClintWebView>? = null
@@ -603,6 +606,7 @@ object ClintGecko {
                                     when {
                                         current == PinnedUblockConfig.DEFAULT_FILTER_LISTS -> {
                                             setUblockSeedState("done")
+                                            setUblockChnMergeDone()
                                             finishOk(
                                                 restarted,
                                                 "uBlock Origin ${restarted.metaData.version} registered; " +
@@ -627,11 +631,67 @@ object ClintGecko {
             }.onFailure { e -> fail("seed callback crashed", e) } }
         }
 
+        // One-time append-only CHN-0 addition for installs seeded before
+        // AdGuard Chinese joined the factory defaults (user order
+        // 2026-12-17: without it many Chinese-site ads survive). Merge
+        // only appends; the user's other list choices are untouched.
+        // Failure is logged and retried next launch, never blocks READY.
+        fun mergeChnAndRestart(extension: WebExtension) {
+            stepStatus("adding AdGuard Chinese (CHN-0) to filter lists (one-time)")
+            tlog("CHN-0 merge RPC write call")
+            seedUblockRpc(
+                write = true,
+                merge = true,
+                lists = listOf(PinnedUblockConfig.CHN_LIST_ID)
+            ) { res -> runCatching {
+                tlog("CHN-0 merge RPC reply: error=${res?.optString("error")} after=${res?.optJSONArray("after")}")
+                if (generation != adBlockerGeneration) return@seedUblockRpc
+                val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
+                val after = res?.optJSONArray("after")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }
+                }
+                if (res == null || error != null ||
+                    after == null || PinnedUblockConfig.CHN_LIST_ID !in after
+                ) {
+                    tlog("CHN-0 merge failed (error=${error ?: "no reply"}); retries next launch")
+                    finishOk(
+                        extension,
+                        "uBlock Origin ${extension.metaData.version} registered and listed"
+                    )
+                    return@seedUblockRpc
+                }
+                setUblockChnMergeDone()
+                tlog("CHN-0 merge restart: disable() call")
+                controller.disable(extension, WebExtensionController.EnableSource.USER).accept(
+                    { disabled -> runCatching {
+                        if (generation != adBlockerGeneration) return@accept
+                        controller.enable(
+                            disabled ?: extension,
+                            WebExtensionController.EnableSource.USER
+                        ).accept(
+                            { enabled -> runCatching {
+                                if (generation != adBlockerGeneration) return@accept
+                                val restarted = enabled ?: extension
+                                tlog("CHN-0 merge restart done")
+                                finishOk(
+                                    restarted,
+                                    "uBlock Origin ${restarted.metaData.version} registered; " +
+                                        "AdGuard Chinese (CHN-0) added to filter lists"
+                                )
+                            }.onFailure { e -> fail("CHN-0 merge enable callback crashed", e) } },
+                            { e -> fail("Could not re-enable uBlock after CHN-0 merge", e) }
+                        )
+                    }.onFailure { e -> fail("CHN-0 merge disable callback crashed", e) } },
+                    { e -> fail("Could not restart uBlock after CHN-0 merge", e) }
+                )
+            }.onFailure { e -> fail("CHN-0 merge callback crashed", e) } }
+        }
+
         fun maybeSeedFilterLists(extension: WebExtension) {
-            if (ublockSeedState() == "pending") {
-                seedAndRestart(extension, 0)
-            } else {
-                finishOk(
+            when {
+                ublockSeedState() == "pending" -> seedAndRestart(extension, 0)
+                !ublockChnMergeDone() -> mergeChnAndRestart(extension)
+                else -> finishOk(
                     extension,
                     "uBlock Origin ${extension.metaData.version} registered and listed"
                 )
@@ -1366,16 +1426,35 @@ object ClintGecko {
         }
     }
 
+    private fun ublockChnMergeDone(): Boolean = runCatching {
+        PreferenceManager.getDefaultSharedPreferences(appContext)
+            .getBoolean(PREF_UBLOCK_CHN_MERGE_DONE, false)
+    }.getOrDefault(false)
+
+    private fun setUblockChnMergeDone() {
+        runCatching {
+            PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                .putBoolean(PREF_UBLOCK_CHN_MERGE_DONE, true)
+                .commit()
+        }
+    }
+
     /** Ask clint-ext (privileged experiment API) to write/read the bundled
      * uBlock's selectedFilterLists in its storage.local. Queued until the
      * background port is up, like installUnsignedAsync. */
-    private fun seedUblockRpc(write: Boolean, callback: (JSONObject?) -> Unit) {
+    private fun seedUblockRpc(
+        write: Boolean,
+        merge: Boolean = false,
+        lists: List<String> = PinnedUblockConfig.DEFAULT_FILTER_LISTS,
+        callback: (JSONObject?) -> Unit
+    ) {
         main.post {
             val msg = JSONObject()
                 .put("k", "seedUblock")
                 .put("extId", ADBLOCK_ID)
-                .put("lists", JSONArray(PinnedUblockConfig.DEFAULT_FILTER_LISTS))
+                .put("lists", JSONArray(lists))
                 .put("write", write)
+                .put("merge", merge)
             val id = rpc.open(SEED_RPC_TIMEOUT_MS) { reply ->
                 if (reply == null) seedQueue.remove(msg)
                 callback(reply?.optJSONObject("res"))

@@ -43,7 +43,7 @@
       "id": "uBlock0@raymondhill.net",
       "version": "1.75.0",
       "sha256": "5b74415860456370644bd80f16125e865b0e6c356bb5dfcfb84069967eaa5287",
-      "defaultFilterLists": ["easylist", "adguard-mobile", "easyprivacy", "urlhaus-1", "plowe-0"]
+      "defaultFilterLists": ["easylist", "adguard-mobile", "easyprivacy", "urlhaus-1", "plowe-0", "CHN-0"]
     }
   ],
   "containsPersonalData": false

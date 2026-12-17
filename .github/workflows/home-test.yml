@@ -118,7 +118,7 @@ jobs:
           # its cosmetic rules hide the 7mm player (2026-12-16). Must match
           # PinnedUblockConfig.DEFAULT_FILTER_LISTS.
           expected_lists = ["easylist", "adguard-mobile", "easyprivacy",
-                            "urlhaus-1", "plowe-0"]
+                            "urlhaus-1", "plowe-0", "CHN-0"]
           if ext.get("defaultFilterLists") != expected_lists:
               raise SystemExit(
                   f"defaultFilterLists out of sync: {ext.get('defaultFilterLists')}")
@@ -159,7 +159,11 @@ jobs:
                          b"controller.install() callback", b"seed RPC write call",
                          b"Copy timing log", b"background pre-install",
                          b"prompt delegate: onInstallPromptRequest auto-allow",
-                         b"extensions.blocklist.enabled"):
+                         b"extensions.blocklist.enabled",
+                         # Round 14: AdGuard Chinese (CHN-0) in factory
+                         # defaults + one-time append-only merge for
+                         # already-seeded installs (2026-12-17).
+                         b"CHN-0 merge RPC write call"):
               if needle not in dex:
                   raise SystemExit(f"uBlock timing-log wiring missing from dex: {needle}")
           digest = hashlib.sha256(xpi_bytes).hexdigest()
