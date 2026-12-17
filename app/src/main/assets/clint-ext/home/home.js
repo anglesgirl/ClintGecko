@@ -21,6 +21,14 @@
   const MAX_CONCURRENT_SOURCES = 3;
   const SOURCE_TIMEOUT_MS = 12000;
   const SEARCH_BUDGET_MS = 30000;
+  // Clicking a result navigates this tab away from the home page, and
+  // coming back reloads it; without persistence the whole search is gone
+  // and must be re-run (2026-12-17). Persist query/results/scroll so the
+  // return trip re-renders locally with zero new requests. A new search
+  // overwrites it, closing the panel clears it, and it expires after
+  // 30 minutes so stale results never greet a fresh session.
+  const SEARCH_STATE_KEY = "clint-home-search-state-v1";
+  const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
   const EMPTY_MARKERS = ["no results", "no result", "未找到", "没有结果", "无结果", "検索結果がありません"];
   const fc2Code = /^FC2[-_ ]*(?:PPV[-_ ]*)?(\d{5,10})$/i;
   const regularCode = /^([A-Z]{2,10})[-_ ]?(\d{1,10}(?:-\d{2,5})?)$/i;
@@ -49,12 +57,143 @@
   let searchDeadline = 0;
   let budgetTimer = null;
   let imageObserver = null;
+  let restoringSearch = false;
+  let scrollSaveTimer = null;
   const controllers = new Map();
   const cards = new Map();
   const results = new Map();
   const queuedTasks = [];
   const activeTasks = new Set();
   const pendingImages = new Set();
+
+  function persistSearchState() {
+    if (restoringSearch || !activeQuery || resultsPanel.hidden) return;
+    try {
+      const savedResults = {};
+      results.forEach((result, siteId) => {
+        savedResults[siteId] = {
+          status: result.status,
+          message: result.message,
+          actionUrl: result.actionUrl || "",
+          actionLabel: result.actionLabel || "",
+          items: result.items.slice(0, 60).map(item => ({
+            title: item.title,
+            url: item.url,
+            code: item.code || null,
+            imageUrl: item.imageUrl || ""
+          }))
+        };
+      });
+      localStorage.setItem(SEARCH_STATE_KEY, JSON.stringify({
+        v: 1,
+        savedAt: Date.now(),
+        query: activeQuery,
+        selectedIds: selectedSites.map(site => site.id),
+        results: savedResults,
+        scrollY: Math.round(window.scrollY)
+      }));
+    } catch (_) {
+      // Storage full/blocked: search still works, it just will not
+      // survive navigation. Never let persistence break searching.
+    }
+  }
+
+  function clearPersistedSearchState() {
+    try { localStorage.removeItem(SEARCH_STATE_KEY); } catch (_) {}
+  }
+
+  function sanitizeSavedResult(site, raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.items)) return null;
+    const statuses = ["SUCCESS", "EMPTY", "PARSE_ERROR", "NETWORK_ERROR", "TIMEOUT"];
+    const items = [];
+    for (const item of raw.items.slice(0, 60)) {
+      if (!item || typeof item.title !== "string" || typeof item.url !== "string") continue;
+      if (!allowsUrl(item.url, site)) continue;
+      let imageUrl = "";
+      if (typeof item.imageUrl === "string" && item.imageUrl.startsWith("https://")) {
+        imageUrl = item.imageUrl;
+      }
+      items.push({
+        title: item.title.slice(0, 300),
+        url: item.url,
+        code: typeof item.code === "string" ? item.code.slice(0, 64) : null,
+        imageUrl
+      });
+    }
+    return {
+      status: statuses.includes(raw.status) ? raw.status : "SUCCESS",
+      message: typeof raw.message === "string" ? raw.message.slice(0, 300) : "",
+      actionUrl: typeof raw.actionUrl === "string" && allowsUrl(raw.actionUrl, site)
+        ? raw.actionUrl : "",
+      actionLabel: typeof raw.actionLabel === "string" ? raw.actionLabel.slice(0, 64) : "",
+      items
+    };
+  }
+
+  function loadPersistedSearchState() {
+    let raw = null;
+    try { raw = localStorage.getItem(SEARCH_STATE_KEY); } catch (_) {}
+    if (!raw) return null;
+    let state = null;
+    try { state = JSON.parse(raw); } catch (_) {}
+    const age = state && typeof state.savedAt === "number" ? Date.now() - state.savedAt : -1;
+    if (!state || state.v !== 1 || age < 0 || age > SEARCH_STATE_TTL_MS ||
+        typeof state.query !== "string" || !state.query.trim() ||
+        state.query.length > 256 || !Array.isArray(state.selectedIds)) {
+      clearPersistedSearchState();
+      return null;
+    }
+    return state;
+  }
+
+  // Re-render the previous search from storage only: no fetch, no queue,
+  // so the bounded-concurrency machinery is untouched. Sources that had
+  // not finished when the user tapped away come back as retryable.
+  function restoreSearchState() {
+    const state = loadPersistedSearchState();
+    if (!state) return;
+    const selected = state.selectedIds
+      .map(id => sites.find(site => site.id === id))
+      .filter(Boolean);
+    if (selected.length === 0) {
+      clearPersistedSearchState();
+      return;
+    }
+    restoringSearch = true;
+    try {
+      generation++;
+      activeQuery = state.query;
+      selectedSites = selected;
+      searchDeadline = Date.now() + SOURCE_TIMEOUT_MS;
+      input.value = state.query;
+      selectedCheckboxes().forEach(checkbox => {
+        checkbox.checked = selected.some(site => site.id === checkbox.dataset.sourceId);
+      });
+      searchHeading.textContent = `综合搜索：${state.query}`;
+      resultsPanel.hidden = false;
+      selected.forEach(site => {
+        const card = makeCard(site);
+        cards.set(site.id, card);
+        sourceResults.append(card.card);
+        const saved = state.results ? sanitizeSavedResult(site, state.results[site.id]) : null;
+        if (saved) {
+          renderResult(site, saved, { generation, rendered: false });
+        } else {
+          card.state.textContent = "上次搜索未完成，可点重试单独查询这个来源。";
+          card.state.className = "source-result-state timeout";
+          card.retry.disabled = false;
+        }
+      });
+      updateSummary();
+      report("已恢复上次搜索结果，未重新请求；重新搜索将覆盖。");
+      const scrollY = Number.isFinite(state.scrollY) ? state.scrollY : 0;
+      if (scrollY > 0) {
+        requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, scrollY)));
+      }
+    } finally {
+      restoringSearch = false;
+    }
+  }
 
   function report(message, isError = false) {
     status.textContent = message;
@@ -323,6 +462,7 @@
       openSource.textContent = result.actionLabel || "在新标签打开来源搜索页";
       card.list.append(openSource);
     }
+    persistSearchState();
     updateSummary();
   }
 
@@ -678,6 +818,7 @@
     } else {
       queuedTasks.push(task);
     }
+    persistSearchState();
     updateSummary();
     pumpQueue();
   }
@@ -775,6 +916,7 @@
       cards.set(site.id, card);
       sourceResults.append(card.card);
     });
+    persistSearchState();
     scheduleBudgetTimer();
     report(`正在从 ${selected.length} 个所选来源搜索（同时 ${MAX_CONCURRENT_SOURCES} 个，${SEARCH_BUDGET_MS / 1000} 秒内结束）…`);
     selected.forEach(site => enqueueSource(site, thisGeneration));
@@ -785,6 +927,8 @@
     generation++;
     cancelSearchWork();
     resultsPanel.hidden = true;
+    // Manual close is the user's "clear": do not resurrect it on return.
+    clearPersistedSearchState();
     report("");
   }
 
@@ -809,4 +953,24 @@
   document.querySelectorAll("[data-action]").forEach(button => {
     button.addEventListener("click", () => callClint(button.dataset.action));
   });
+
+  // Keep the saved scroll position fresh (throttled), and save
+  // synchronously on the tap that navigates away and on pagehide,
+  // since the throttled timer may not fire before unload.
+  window.addEventListener("scroll", () => {
+    if (scrollSaveTimer !== null) return;
+    scrollSaveTimer = setTimeout(() => {
+      scrollSaveTimer = null;
+      persistSearchState();
+    }, 250);
+  }, { passive: true });
+  sourceResults.addEventListener("click", event => {
+    if (event.target.closest("a")) persistSearchState();
+  }, true);
+  window.addEventListener("pagehide", persistSearchState);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") persistSearchState();
+  });
+
+  restoreSearchState();
 })();

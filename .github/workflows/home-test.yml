@@ -131,7 +131,13 @@ jobs:
           # few searches (2026-12-17, search "offline", tabs fine).
           for needle in ("MAX_CONCURRENT_SOURCES = 3", "SOURCE_TIMEOUT_MS = 12000",
                          "SEARCH_BUDGET_MS = 30000", "cancelResponseBody",
-                         "readResponseText", "cancelPendingImages", "pumpQueue"):
+                         "readResponseText", "cancelPendingImages", "pumpQueue",
+                         # Search results must survive tap-away-and-back:
+                         # persisted to localStorage, restored with zero
+                         # new fetches, 30-minute expiry (2026-12-17).
+                         "SEARCH_STATE_TTL_MS = 30 * 60 * 1000",
+                         "persistSearchState", "restoreSearchState",
+                         "clearPersistedSearchState"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           if "clone().text()" in home_js:
