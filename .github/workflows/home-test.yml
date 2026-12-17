@@ -157,7 +157,9 @@ jobs:
           # log every step before optimizing blind).
           for needle in (b"setup wizard completed", b"uBlock install timing",
                          b"controller.install() callback", b"seed RPC write call",
-                         b"Copy timing log"):
+                         b"Copy timing log", b"background pre-install",
+                         b"prompt delegate: onInstallPromptRequest auto-allow",
+                         b"extensions.blocklist.enabled"):
               if needle not in dex:
                   raise SystemExit(f"uBlock timing-log wiring missing from dex: {needle}")
           digest = hashlib.sha256(xpi_bytes).hexdigest()

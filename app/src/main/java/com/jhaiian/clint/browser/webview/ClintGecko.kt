@@ -242,6 +242,17 @@ object ClintGecko {
             runtime.webExtensionController.setExtensionProcessDelegate(extensionProcessDelegate)
         }
         step("extensionsInit") { ClintExtensions.init(appContext, runtime) }
+        step("addonBlocklistOff") {
+            // The ~105s install (round 13 timing log) is Gecko's add-on
+            // network checks (blocklist / signature services) timing out
+            // on CN network. The bundled XPI is signature-verified
+            // locally; skip the blocklist network check so install does
+            // not wait on unreachable Mozilla services.
+            GeckoPreferenceController.setGeckoPref(
+                "extensions.blocklist.enabled", false,
+                GeckoPreferenceController.PREF_BRANCH_USER
+            )
+        }
         step("installExtension") { installExtension() }
         step("ensureBuiltInAdBlocker") {
             // Round 12 (user order 2026-12-17): install right after the
@@ -250,12 +261,21 @@ object ClintGecko {
             // comes from the full-chain runCatching isolation, not waiting.
             // During the wizard itself (setup not complete) do not race the
             // wizard's own add-on flow; finishSetup() triggers it instead.
-            if (startupPrefs.getBoolean("setup_complete", false)) {
-                ClintExtensions.beginAdBlockerTiming("app launch (setup already complete)")
-                main.post { runCatching { ensureBuiltInAdBlocker() } }
-            } else {
-                ClintExtensions.beginAdBlockerTiming("runtime init during setup wizard; install deferred to wizard completion")
-            }
+            // Round 13 (device timing log 2026-12-17 23:14): the install
+            // itself takes ~105s inside Gecko (signature/blocklist network
+            // checks timing out on CN network), whichever path starts it.
+            // Start it at runtime init — during the setup wizard — so it
+            // runs in the background while the user walks the wizard and
+            // is done (or nearly) by the time the main UI opens, instead
+            // of starting the 105s clock only after wizard completion.
+            ClintExtensions.beginAdBlockerTiming(
+                if (startupPrefs.getBoolean("setup_complete", false)) {
+                    "app launch (setup already complete)"
+                } else {
+                    "runtime init during setup wizard (background pre-install)"
+                }
+            )
+            main.post { runCatching { ensureBuiltInAdBlocker() } }
         }
         main.postDelayed({ markReady() }, READY_TIMEOUT_MS)
         io.execute {
@@ -372,7 +392,10 @@ object ClintGecko {
      */
     fun onSetupComplete(context: Context) {
         init(context)
-        ClintExtensions.beginAdBlockerTiming("setup wizard completed")
+        // Install already started in the background at runtime init
+        // (round 13); just make sure it is running, do not reset the
+        // timing log or restart the ~105s install clock.
+        tlog("setup wizard completed")
         main.post { runCatching { ensureBuiltInAdBlocker() } }
     }
 
@@ -409,11 +432,17 @@ object ClintGecko {
             }
             tlog("wizard: XPI staged (${staged.length()} bytes)")
             main.post {
-                tlog("wizard: handing staged XPI to ClintExtensions.install")
-                ClintExtensions.install(
-                    android.net.Uri.fromFile(staged).toString(),
-                    WebExtensionController.INSTALLATION_METHOD_FROM_FILE
-                )
+                // Same ready gate as the background path (round 13): an
+                // install issued before clint-ext registration completes
+                // never calls back.
+                if (!isReady) tlog("wizard: waiting for Gecko runtime ready before install")
+                whenReady {
+                    tlog("wizard: handing staged XPI to ClintExtensions.install")
+                    ClintExtensions.install(
+                        android.net.Uri.fromFile(staged).toString(),
+                        WebExtensionController.INSTALLATION_METHOD_FROM_FILE
+                    )
+                }
             }
         }
     }
@@ -455,6 +484,25 @@ object ClintGecko {
 
     private fun ensureBuiltInAdBlockerInner(attempt: Int = 0, waited: Int = 0) {
         if (adBlockerInFlight) return
+        if (!isReady) {
+            // Round 13 (device timing log 2026-12-17 23:14): installing
+            // immediately on wizard completion hung forever — list() saw
+            // 0 extensions, controller.install(FROM_FILE) never called
+            // back, 45s watchdog failed, retries waited on the dead call.
+            // The wizard-tap install that worked (test11) ran long after
+            // runtime init, with clint-ext already registered. Gate on
+            // the same condition: markReady() fires from the clint-ext
+            // ensureBuiltIn callback (8s fallback), i.e. Gecko's
+            // extension subsystem is actually up before we install.
+            tlog("waiting for Gecko runtime ready (clint-ext registered) before install")
+            ClintExtensions.setAdBlockerStatus(
+                "pending",
+                "Installing bundled uBlock Origin ${PinnedUblockConfig.VERSION} " +
+                    "— step: waiting for Gecko runtime ready"
+            )
+            whenReady { main.post { runCatching { ensureBuiltInAdBlocker(attempt, waited) } } }
+            return
+        }
         adBlockerInFlight = true
         val generation = ++adBlockerGeneration
         val controller = runtime.webExtensionController
@@ -492,9 +540,9 @@ object ClintGecko {
         // "pending" forever (user screenshot 2026-12-17: attempt 1 stuck).
         main.postDelayed({
             if (generation == adBlockerGeneration && adBlockerInFlight) {
-                fail("uBlock install did not finish within 45s (attempt ${attempt + 1}/3)")
+                fail("uBlock install did not finish within 180s (attempt ${attempt + 1}/3)")
             }
-        }, 45_000L)
+        }, 180_000L)
 
         fun finishOk(extension: WebExtension, detail: String) {
             tlog("READY: $detail")

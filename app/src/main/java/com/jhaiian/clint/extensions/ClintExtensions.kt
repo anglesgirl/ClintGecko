@@ -1005,8 +1005,10 @@ object ClintExtensions {
             dataCollectionPermissions: Array<String>
         ): GeckoResult<WebExtension.PermissionPromptResponse>? {
             if (isAutoAllowedBuiltIn(extension)) {
+                logAdBlockerTiming("prompt delegate: onInstallPromptRequest auto-allow id=${extension.id}")
                 return GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, true, true))
             }
+            logAdBlockerTiming("prompt delegate: onInstallPromptRequest ENQUEUE modal id=${extension.id}")
             val result = GeckoResult<WebExtension.PermissionPromptResponse>()
             runCatching {
                 enqueue(ExtensionPrompt.Install(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
@@ -1023,7 +1025,10 @@ object ClintExtensions {
             newOrigins: Array<String>,
             newDataCollectionPermissions: Array<String>
         ): GeckoResult<AllowOrDeny>? {
-            if (isAutoAllowedBuiltIn(extension)) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            if (isAutoAllowedBuiltIn(extension)) {
+                logAdBlockerTiming("prompt delegate: onUpdatePrompt auto-allow id=${extension.id}")
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
             if (extension.id == silentUpdateId) return GeckoResult.fromValue(AllowOrDeny.DENY)
             val result = GeckoResult<AllowOrDeny>()
             runCatching {
@@ -1041,7 +1046,10 @@ object ClintExtensions {
             origins: Array<String>,
             dataCollectionPermissions: Array<String>
         ): GeckoResult<AllowOrDeny>? {
-            if (isAutoAllowedBuiltIn(extension)) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            if (isAutoAllowedBuiltIn(extension)) {
+                logAdBlockerTiming("prompt delegate: onOptionalPrompt auto-allow id=${extension.id}")
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
             val result = GeckoResult<AllowOrDeny>()
             runCatching {
                 enqueue(ExtensionPrompt.Optional(extension, permissions.toList(), origins.toList(), dataCollectionPermissions.toList(), result))
