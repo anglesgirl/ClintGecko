@@ -18,7 +18,7 @@
 - 近三日新片列表与 JavTrailers 页面解析：
   - https://github.com/anglesgirl/JavBrowser/blob/main/app/src/main/java/com/example/javbrowser/TodayNewActivity.kt
 
-综合搜索由本地 Gecko 扩展主页直接使用 `fetch()` 请求所选来源，再在主页解析、过滤并渲染结果；请求不会经过 Android 原生搜索仓库或后台 `homeFetch` 桥接。结果卡片会解析来源页面的懒加载图片字段，懒加载显示 HTTPS 缩略图，并对图片请求隐藏 Referer。JAVDAY 使用同域 `/videos/` 详情链接作为备用匹配，并识别空的搜索结果容器；Jable 使用受 host 与路径校验保护的 `/videos/` 备用匹配。PigAV 当前是 PeerTube 单页前端，扩展直接请求同域公开 `/api/v1/search/videos` JSON 接口，在本地整理数据并以 PigAV 的 `/w/<UUID>` 路径构造详情链接。遇到 Cloudflare 验证页时会标明识别到的 HTTP 状态（如有）并提供打开来源搜索页的入口；AvJoy 连接错误也提供直接打开其搜索页的入口。浏览器普通搜索、书签、历史记录和下载仍使用 Clint 既有桥接，销量榜与近三日新片仍使用 Clint 现有首页功能路由。当前测试实现每个来源查询首个搜索页，包含来源勾选、编号精确匹配、来源状态和重试；JavBrowser 的深度自动翻页策略留待后续细化。
+综合搜索由本地 Gecko 扩展主页直接使用 `fetch()` 请求所选来源，再在主页解析、过滤并渲染结果；请求不会经过 Android 原生搜索仓库或后台 `homeFetch` 桥接。结果卡片会解析来源页面的懒加载图片字段，懒加载显示 HTTPS 缩略图，并对图片请求隐藏 Referer。JAVDAY 使用同域 `/videos/` 详情链接作为备用匹配，并识别空的搜索结果容器；Jable 使用受 host 与路径校验保护的 `/videos/` 备用匹配。PigAV 当前是 PeerTube 单页前端，扩展直接请求同域公开 `/api/v1/search/videos` JSON 接口，在本地整理数据并以 PigAV 的 `/w/<UUID>` 路径构造详情链接。遇到 Cloudflare 验证页时会标明识别到的 HTTP 状态（如有）并提供打开来源搜索页的入口；AvJoy 连接错误也提供直接打开其搜索页的入口。浏览器普通搜索、书签、历史记录和下载仍使用 Clint 既有桥接，销量榜与近三日新片仍使用 Clint 现有首页功能路由。当前测试实现每个来源查询首个搜索页，包含来源勾选、编号精确匹配、来源状态和重试；JavBrowser 的深度自动翻页策略留待后续细化。综合搜索同时最多查询 3 个来源，单来源 12 秒、整轮 30 秒硬封顶，排队/超时状态可见；新搜索会取消旧搜索的排队、请求、响应流和未加载封面，避免多次搜索耗尽 Gecko 连接。
 
 综合搜索覆盖 12 个常规来源及 ROU 影片/影集两个来源。ROU 来源按源码定义的域名家族校验；搜索请求使用官方 `rou.video` 入口，避免 `rouvb1.xyz` 当前跳转到另一 `.xyz` 域名造成连接策略拦截。结果链接仍只允许跳转到对应来源的受信域名。当前测试移植不包含 JavBrowser 的动态域名偏好、缓存和深度自动翻页。
 

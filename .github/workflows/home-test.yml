@@ -110,6 +110,7 @@ jobs:
               parent_js = archive.read(
                   "assets/clint-ext/experiments/addons/parent.js").decode()
               background_js = archive.read("assets/clint-ext/background.js").decode()
+              home_js = archive.read("assets/clint-ext/home/home.js").decode()
           ext = default_config["extensions"][0]
           if (ext["id"], ext["version"], ext["sha256"]) != (expected_id, expected_version, expected_sha256):
               raise SystemExit(f"clint-default-config.json extension metadata out of sync: {ext}")
@@ -125,6 +126,16 @@ jobs:
               raise SystemExit("uBlock filters group must stay off by default")
           if "seedFilterLists" not in parent_js or "seedUblock" not in background_js:
               raise SystemExit("Filter-list seeding wiring missing from clint-ext")
+          # Unified search must stay bounded: 14 simultaneous fetches plus
+          # unconsumed response bodies exhausted Gecko connections after a
+          # few searches (2026-12-17, search "offline", tabs fine).
+          for needle in ("MAX_CONCURRENT_SOURCES = 3", "SOURCE_TIMEOUT_MS = 12000",
+                         "SEARCH_BUDGET_MS = 30000", "cancelResponseBody",
+                         "readResponseText", "cancelPendingImages", "pumpQueue"):
+              if needle not in home_js:
+                  raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
+          if "clone().text()" in home_js:
+              raise SystemExit("home.js must not clone response bodies (unread original pins connection)")
           digest = hashlib.sha256(xpi_bytes).hexdigest()
           if digest != expected_sha256:
               raise SystemExit(f"Bundled uBlock XPI hash mismatch: {digest}")

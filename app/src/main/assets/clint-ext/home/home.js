@@ -11,8 +11,16 @@
   const searchHeading = document.getElementById("search-results-heading");
 
   const MAX_HTML_BYTES = 3 * 1024 * 1024;
+  const MAX_ERROR_BYTES = 256 * 1024;
   const MAX_VISIBLE_RESULTS = 20;
-  const REQUEST_TIMEOUT_MS = 18000;
+  // Fourteen simultaneous Gecko fetches (plus hundreds of thumbnails) can
+  // exhaust the extension page's connection pool; after a few searches the
+  // page then looks "offline" while ordinary tabs still work. Keep the
+  // fan-out small, give every source a hard deadline, and cap the whole
+  // search so queued work always reaches a visible terminal state.
+  const MAX_CONCURRENT_SOURCES = 3;
+  const SOURCE_TIMEOUT_MS = 12000;
+  const SEARCH_BUDGET_MS = 30000;
   const EMPTY_MARKERS = ["no results", "no result", "未找到", "没有结果", "无结果", "検索結果がありません"];
   const fc2Code = /^FC2[-_ ]*(?:PPV[-_ ]*)?(\d{5,10})$/i;
   const regularCode = /^([A-Z]{2,10})[-_ ]?(\d{1,10}(?:-\d{2,5})?)$/i;
@@ -38,9 +46,15 @@
   let generation = 0;
   let activeQuery = "";
   let selectedSites = [];
+  let searchDeadline = 0;
+  let budgetTimer = null;
+  let imageObserver = null;
   const controllers = new Map();
   const cards = new Map();
   const results = new Map();
+  const queuedTasks = [];
+  const activeTasks = new Set();
+  const pendingImages = new Set();
 
   function report(message, isError = false) {
     status.textContent = message;
@@ -155,7 +169,7 @@
     const list = document.createElement("div");
     list.className = "source-result-list";
     card.append(head, state, list);
-    retry.addEventListener("click", () => runSource(site, generation));
+    retry.addEventListener("click", () => enqueueSource(site, generation, true));
     return { card, retry, state, list };
   }
 
@@ -163,20 +177,87 @@
     const completed = results.size;
     const total = selectedSites.length;
     const count = Array.from(results.values()).reduce((sum, result) => sum + result.items.length, 0);
-    const running = completed < total;
-    searchSummary.textContent = total === 0 ? "尚未开始搜索。" :
-      `已完成 ${completed} / ${total} 个来源 · 找到 ${count} 条${running ? " · 其他来源仍在查询" : ""}`;
-    if (!running && total > 0) report(`综合搜索完成：${count} 条结果，${total} 个来源已返回。`);
+    const running = activeTasks.size;
+    const queued = queuedTasks.length;
+    const unfinished = completed < total;
+    if (total === 0) {
+      searchSummary.textContent = "尚未开始搜索。";
+      return;
+    }
+    if (!unfinished) {
+      searchSummary.textContent = `已完成 ${completed} / ${total} 个来源 · 找到 ${count} 条`;
+      report(`综合搜索完成：${count} 条结果，${total} 个来源已返回。`);
+      return;
+    }
+    if (running === 0 && queued === 0) {
+      // Should be unreachable with the budget watchdog; if it ever happens,
+      // say so and re-enable retry instead of leaving a silent "no network".
+      searchSummary.textContent = `已完成 ${completed} / ${total} 个来源 · 找到 ${count} 条 · 其余来源已停止，可逐个重试`;
+      report("综合搜索已停止：未完成来源可点重试，或重新搜索。", true);
+      selectedSites.forEach(site => {
+        if (!results.has(site.id)) {
+          const card = cards.get(site.id);
+          if (card) card.retry.disabled = false;
+        }
+      });
+      return;
+    }
+    searchSummary.textContent =
+      `已完成 ${completed} / ${total} 个来源 · 找到 ${count} 条 · 正在查询 ${running} 个 · 排队 ${queued} 个`;
   }
 
-  function renderResult(site, result, requestGeneration, controller) {
-    if (requestGeneration !== generation || controllers.get(site.id) !== controller) return;
+  function cancelImagesIn(container) {
+    if (!container) return;
+    container.querySelectorAll("img").forEach(image => {
+      imageObserver?.unobserve(image);
+      pendingImages.delete(image);
+      image.removeAttribute("src");
+      delete image.dataset.src;
+    });
+  }
+
+  function cancelPendingImages() {
+    imageObserver?.disconnect();
+    imageObserver = null;
+    pendingImages.forEach(image => {
+      image.removeAttribute("src");
+      delete image.dataset.src;
+    });
+    pendingImages.clear();
+  }
+
+  function observeImage(image, url) {
+    image.dataset.src = url;
+    pendingImages.add(image);
+    if (!("IntersectionObserver" in globalThis)) {
+      pendingImages.delete(image);
+      image.src = url;
+      return;
+    }
+    if (!imageObserver) {
+      imageObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          const target = entry.target;
+          imageObserver?.unobserve(target);
+          pendingImages.delete(target);
+          if (target.dataset.src) target.src = target.dataset.src;
+        });
+      }, { rootMargin: "200px" });
+    }
+    imageObserver.observe(image);
+  }
+
+  function renderResult(site, result, task) {
+    if (!task || task.generation !== generation || task.rendered) return;
     const card = cards.get(site.id);
     if (!card) return;
+    task.rendered = true;
     results.set(site.id, result);
     card.retry.disabled = false;
     card.state.textContent = result.message;
     card.state.className = `source-result-state ${result.status.toLowerCase()}`;
+    cancelImagesIn(card.list);
     card.list.replaceChildren();
     result.items.slice(0, MAX_VISIBLE_RESULTS).forEach(item => {
       const link = document.createElement("a");
@@ -190,12 +271,19 @@
         image.loading = "lazy";
         image.decoding = "async";
         image.referrerPolicy = "no-referrer";
+        if ("fetchPriority" in image) image.fetchPriority = "low";
         image.addEventListener("error", () => {
+          imageObserver?.unobserve(image);
+          pendingImages.delete(image);
           image.remove();
           link.classList.add("no-image");
         }, { once: true });
         link.append(image);
-        image.src = item.imageUrl;
+        // Do not assign src yet: 14 sources x 20 cards would otherwise
+        // start hundreds of thumbnail requests and starve later searches.
+        // observeImage loads only near-viewport covers and a new search
+        // cancels every still-pending one.
+        image.dataset.pendingUrl = item.imageUrl;
       } else {
         link.classList.add("no-image");
       }
@@ -213,6 +301,12 @@
       }
       link.append(content);
       card.list.append(link);
+      const image = link.querySelector("img[data-pending-url]");
+      if (image) {
+        const url = image.dataset.pendingUrl;
+        delete image.dataset.pendingUrl;
+        observeImage(image, url);
+      }
     });
     if (result.items.length > MAX_VISIBLE_RESULTS) {
       const more = document.createElement("p");
@@ -372,6 +466,57 @@
     };
   }
 
+  async function cancelResponseBody(response) {
+    if (!response?.body || response.bodyUsed) return;
+    try {
+      // Never let body cleanup itself hang the scheduler slot.
+      await Promise.race([
+        response.body.cancel(),
+        new Promise(resolve => setTimeout(resolve, 250))
+      ]);
+    } catch (_) {}
+  }
+
+  async function readResponseText(response, maxBytes) {
+    if (!response.body) {
+      const text = await response.text();
+      return { text, tooLarge: new TextEncoder().encode(text).byteLength > maxBytes };
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          // Stop the download instead of buffering an unbounded page;
+          // cancelling also frees the Gecko connection for reuse.
+          try { await reader.cancel(); } catch (_) {}
+          return { text, tooLarge: true };
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+      return { text, tooLarge: false };
+    } catch (error) {
+      try { await reader.cancel(); } catch (_) {}
+      throw error;
+    } finally {
+      try { reader.releaseLock(); } catch (_) {}
+    }
+  }
+
+  function throwIfAborted(signal) {
+    if (signal.aborted) {
+      const error = new Error("Search request aborted");
+      error.name = "AbortError";
+      throw error;
+    }
+  }
+
   async function fetchAndParse(site, query, signal) {
     const normalizedQuery = normalizeCode(query) || query.trim();
     const openUrl = site.makeUrl(normalizedQuery);
@@ -379,89 +524,230 @@
     if (!allowsUrl(requestUrl, site)) {
       return { status: "PARSE_ERROR", items: [], message: "搜索网址不在允许的来源域名。" };
     }
-    const response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
-    const finalUrl = response.url || requestUrl;
-    if (!allowsUrl(finalUrl, site)) {
-      return { status: "NETWORK_ERROR", items: [], message: "来源跳转到其他域名，未显示结果。" };
-    }
-    if (response.status === 403) {
-      const errorPage = await response.clone().text().catch(() => "");
-      if (/Just a moment|__cf_chl_|__CF\$cv\$params|challenge-platform|cf-browser-verification/i.test(errorPage)) {
-        return cloudflareChallengeResult(site, normalizedQuery, response.status);
+    let response = null;
+    try {
+      response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
+      throwIfAborted(signal);
+      const finalUrl = response.url || requestUrl;
+      if (!allowsUrl(finalUrl, site)) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: "来源跳转到其他域名，未显示结果。" };
       }
-    }
-    if (response.status === 429) {
-      return { status: "NETWORK_ERROR", items: [], message: "来源暂时限制查询，请稍后重试。" };
-    }
-    if (!response.ok) {
-      return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
-    }
-    const contentType = response.headers.get("content-type") || "";
-    if (site.id === "pigav") {
-      if (!contentType.toLowerCase().includes("json")) {
-        return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口未返回 JSON 视频数据。" };
+      if (response.status === 403) {
+        // Read the original body with a cap. The old clone().text() left
+        // the original stream unread, pinning the connection.
+        const errorPage = await readResponseText(response, MAX_ERROR_BYTES)
+          .then(result => result.text).catch(() => "");
+        if (/Just a moment|__cf_chl_|__CF\$cv\$params|challenge-platform|cf-browser-verification/i.test(errorPage)) {
+          return cloudflareChallengeResult(site, normalizedQuery, response.status);
+        }
+        return { status: "NETWORK_ERROR", items: [], message: "来源返回 HTTP 403。" };
       }
-      const jsonText = await response.text();
-      if (new TextEncoder().encode(jsonText).byteLength > MAX_HTML_BYTES) {
-        return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索数据超过安全解析上限。" };
+      if (response.status === 429) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: "来源暂时限制查询，请稍后重试。" };
       }
-      let payload;
-      try { payload = JSON.parse(jsonText); } catch (_) {
-        return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口返回了无效 JSON。" };
+      if (!response.ok) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
       }
-      return parsePigAv(payload, query, site);
+      const contentType = response.headers.get("content-type") || "";
+      if (site.id === "pigav") {
+        if (!contentType.toLowerCase().includes("json")) {
+          await cancelResponseBody(response);
+          return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口未返回 JSON 视频数据。" };
+        }
+        const body = await readResponseText(response, MAX_HTML_BYTES);
+        if (body.tooLarge) {
+          return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索数据超过安全解析上限。" };
+        }
+        let payload;
+        try { payload = JSON.parse(body.text); } catch (_) {
+          return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口返回了无效 JSON。" };
+        }
+        throwIfAborted(signal);
+        return parsePigAv(payload, query, site);
+      }
+      if (contentType && !contentType.toLowerCase().includes("html")) {
+        await cancelResponseBody(response);
+        return { status: "PARSE_ERROR", items: [], message: "来源未返回 HTML 搜索页。" };
+      }
+      const contentLength = Number(response.headers.get("content-length"));
+      if (Number.isFinite(contentLength) && contentLength > MAX_HTML_BYTES) {
+        await cancelResponseBody(response);
+        return { status: "PARSE_ERROR", items: [], message: "搜索页超过安全解析上限。" };
+      }
+      const body = await readResponseText(response, MAX_HTML_BYTES);
+      if (body.tooLarge) {
+        return { status: "PARSE_ERROR", items: [], message: "搜索页超过安全解析上限。" };
+      }
+      const html = body.text;
+      if (!html.trim()) return { status: "PARSE_ERROR", items: [], message: "来源没有返回页面内容。" };
+      if (/<title[^>]*>\s*(?:Just a moment|Attention Required|Checking your browser)/i.test(html) ||
+          /id=["'](?:cf-chl-widget|cf-challenge-running|cf-browser-verification)["']/i.test(html)) {
+        return cloudflareChallengeResult(site, normalizedQuery);
+      }
+      // DOMParser on up to 3 MB is main-thread work; yield first so input
+      // and scrolling stay alive, and do not parse work already cancelled.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      throwIfAborted(signal);
+      return parsePage(html, finalUrl, query, site);
+    } catch (error) {
+      await cancelResponseBody(response);
+      throw error;
     }
-    if (contentType && !contentType.toLowerCase().includes("html")) {
-      return { status: "PARSE_ERROR", items: [], message: "来源未返回 HTML 搜索页。" };
-    }
-    const contentLength = Number(response.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > MAX_HTML_BYTES) {
-      return { status: "PARSE_ERROR", items: [], message: "搜索页超过安全解析上限。" };
-    }
-    const html = await response.text();
-    if (!html.trim()) return { status: "PARSE_ERROR", items: [], message: "来源没有返回页面内容。" };
-    if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) {
-      return { status: "PARSE_ERROR", items: [], message: "搜索页超过安全解析上限。" };
-    }
-    if (/<title[^>]*>\s*(?:Just a moment|Attention Required|Checking your browser)/i.test(html) ||
-        /id=["'](?:cf-chl-widget|cf-challenge-running|cf-browser-verification)["']/i.test(html)) {
-      return cloudflareChallengeResult(site, normalizedQuery);
-    }
-    return parsePage(html, finalUrl, query, site);
   }
 
-  async function runSource(site, requestGeneration) {
-    controllers.get(site.id)?.abort();
-    const controller = new AbortController();
-    controllers.set(site.id, controller);
+  function timeoutResult(site, queued) {
+    const openUrl = site.id === "avjoy" ? site.makeUrl(normalizeCode(activeQuery) || activeQuery.trim()) : "";
+    return {
+      status: "TIMEOUT",
+      items: [],
+      message: queued
+        ? "排队等待超过本轮搜索时限，已停止查询；可点重试单独查询这个来源。"
+        : site.id === "avjoy"
+          ? "连接超时，可打开 AvJoy 搜索页确认是否可访问，或重试。"
+          : "连接超时，已释放本次查询；可点重试。",
+      actionUrl: allowsUrl(openUrl, site) ? openUrl : "",
+      actionLabel: "直接打开 AvJoy 搜索页"
+    };
+  }
+
+  function scheduleBudgetTimer() {
+    if (budgetTimer !== null) clearTimeout(budgetTimer);
+    const requestGeneration = generation;
+    const earliestQueued = queuedTasks.reduce(
+      (earliest, task) => Math.min(earliest, task.deadline), searchDeadline);
+    const delay = Math.max(0, Math.min(searchDeadline, earliestQueued) - Date.now());
+    budgetTimer = setTimeout(() => {
+      budgetTimer = null;
+      if (requestGeneration !== generation) return;
+      // Hard cap: queued sources become visible timeouts instead of
+      // waiting forever; active sources have their own deadline timers
+      // clamped to the same instant and abort then.
+      const now = Date.now();
+      const expired = [];
+      for (let index = queuedTasks.length - 1; index >= 0; index--) {
+        if (queuedTasks[index].deadline <= now) expired.unshift(queuedTasks.splice(index, 1)[0]);
+      }
+      expired.forEach(task => renderResult(task.site, timeoutResult(task.site, true), task));
+      if (queuedTasks.length > 0) scheduleBudgetTimer();
+      updateSummary();
+    }, delay);
+  }
+
+  function cancelSearchWork() {
+    if (budgetTimer !== null) {
+      clearTimeout(budgetTimer);
+      budgetTimer = null;
+    }
+    queuedTasks.length = 0;
+    controllers.forEach(controller => controller.abort());
+    controllers.clear();
+    activeTasks.forEach(task => { task.cancelled = true; });
+    activeTasks.clear();
+    cancelPendingImages();
+  }
+
+  function enqueueSource(site, requestGeneration, retry = false) {
+    if (requestGeneration !== generation || !activeQuery) return;
+    const alreadyQueued = queuedTasks.some(task => task.site.id === site.id);
+    const alreadyActive = Array.from(activeTasks).some(task => task.site.id === site.id);
+    if (alreadyQueued || alreadyActive) return;
     results.delete(site.id);
+    const card = cards.get(site.id);
+    if (card) {
+      cancelImagesIn(card.list);
+      card.list.replaceChildren();
+      card.state.textContent = `排队等待查询（同时最多 ${MAX_CONCURRENT_SOURCES} 个来源）…`;
+      card.state.className = "source-result-state running";
+      card.retry.disabled = true;
+    }
+    const task = {
+      site,
+      generation: requestGeneration,
+      controller: null,
+      cancelled: false,
+      rendered: false,
+      deadline: retry ? Date.now() + SOURCE_TIMEOUT_MS : searchDeadline
+    };
+    if (retry) {
+      searchDeadline = Math.max(searchDeadline, task.deadline);
+      scheduleBudgetTimer();
+      queuedTasks.unshift(task);
+    } else {
+      queuedTasks.push(task);
+    }
+    updateSummary();
+    pumpQueue();
+  }
+
+  function pumpQueue() {
+    while (activeTasks.size < MAX_CONCURRENT_SOURCES && queuedTasks.length > 0) {
+      const task = queuedTasks.shift();
+      if (task.generation !== generation || task.cancelled) continue;
+      if (Date.now() >= task.deadline) {
+        renderResult(task.site, timeoutResult(task.site, true), task);
+        continue;
+      }
+      activeTasks.add(task);
+      void runSource(task);
+    }
+    updateSummary();
+  }
+
+  async function runSource(task) {
+    const site = task.site;
+    const controller = new AbortController();
+    task.controller = controller;
+    controllers.set(site.id, controller);
     const card = cards.get(site.id);
     if (card) {
       card.state.textContent = "正在使用 Gecko 网络查询…";
       card.state.className = "source-result-state running";
       card.retry.disabled = true;
-      card.list.replaceChildren();
     }
     updateSummary();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutMs = Math.max(1, Math.min(SOURCE_TIMEOUT_MS, task.deadline - Date.now()));
+    let timedOut = false;
+    let timeoutTimer = null;
+    const work = fetchAndParse(site, activeQuery, controller.signal);
+    // If the deadline race wins, the underlying fetch is aborted; keep a
+    // handler attached so its late rejection is never unhandled.
+    work.catch(() => {});
+    const deadline = new Promise((_, reject) => {
+      timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        const error = new Error("Search source timed out");
+        error.name = "SearchTimeout";
+        reject(error);
+      }, timeoutMs);
+    });
     try {
-      const result = await fetchAndParse(site, activeQuery, controller.signal);
-      renderResult(site, result, requestGeneration, controller);
+      const result = await Promise.race([work, deadline]);
+      renderResult(site, result, task);
     } catch (error) {
-      if (requestGeneration !== generation || controllers.get(site.id) !== controller) return;
-      const timedOut = error?.name === "AbortError";
-      const openUrl = site.id === "avjoy" ? site.makeUrl(normalizeCode(activeQuery) || activeQuery.trim()) : "";
-      const result = {
-        status: timedOut ? "TIMEOUT" : "NETWORK_ERROR",
-        items: [],
-        message: timedOut ? "连接超时，可打开 AvJoy 搜索页确认是否可访问，或重试。" : "Gecko 网络访问失败；请检查网络或稍后重试。",
-        actionUrl: allowsUrl(openUrl, site) ? openUrl : "",
-        actionLabel: "直接打开 AvJoy 搜索页"
-      };
-      renderResult(site, result, requestGeneration, controller);
+      if (task.generation !== generation || task.cancelled) return;
+      if (timedOut || error?.name === "SearchTimeout" || error?.name === "AbortError") {
+        renderResult(site, timeoutResult(site, false), task);
+      } else {
+        const openUrl = site.id === "avjoy" ? site.makeUrl(normalizeCode(activeQuery) || activeQuery.trim()) : "";
+        renderResult(site, {
+          status: "NETWORK_ERROR",
+          items: [],
+          message: "Gecko 网络访问失败，已释放本次查询；请检查网络或点重试。",
+          actionUrl: allowsUrl(openUrl, site) ? openUrl : "",
+          actionLabel: "直接打开 AvJoy 搜索页"
+        }, task);
+      }
     } finally {
-      clearTimeout(timeout);
+      if (timeoutTimer !== null) clearTimeout(timeoutTimer);
       if (controllers.get(site.id) === controller) controllers.delete(site.id);
+      if (task.generation === generation) {
+        activeTasks.delete(task);
+        pumpQueue();
+      }
     }
   }
 
@@ -474,12 +760,12 @@
       return;
     }
     generation++;
-    controllers.forEach(controller => controller.abort());
-    controllers.clear();
+    cancelSearchWork();
     results.clear();
     cards.clear();
     activeQuery = query;
     selectedSites = selected;
+    searchDeadline = Date.now() + SEARCH_BUDGET_MS;
     const thisGeneration = generation;
     sourceResults.replaceChildren();
     searchHeading.textContent = `综合搜索：${query}`;
@@ -489,16 +775,15 @@
       cards.set(site.id, card);
       sourceResults.append(card.card);
     });
-    searchSummary.textContent = `正在通过 Gecko 网络查询 ${selected.length} 个来源…`;
-    report(`正在从 ${selected.length} 个所选来源搜索…`);
-    selected.forEach(site => runSource(site, thisGeneration));
+    scheduleBudgetTimer();
+    report(`正在从 ${selected.length} 个所选来源搜索（同时 ${MAX_CONCURRENT_SOURCES} 个，${SEARCH_BUDGET_MS / 1000} 秒内结束）…`);
+    selected.forEach(site => enqueueSource(site, thisGeneration));
     resultsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function closeResults() {
     generation++;
-    controllers.forEach(controller => controller.abort());
-    controllers.clear();
+    cancelSearchWork();
     resultsPanel.hidden = true;
     report("");
   }
