@@ -144,7 +144,7 @@ jobs:
                          # per-mode persisted results.
                          "DEFAULT_MOVIE_SOURCES", "cj.lziapi.com",
                          "bfzyapi.com", "parseVodApi", "parseHuarenSuggest",
-                         "openMovieDetail", "clint-movie-search-state-v1",
+                         "openPlayPage", "clint-movie-play-v1", "clint-movie-search-state-v1",
                          "clint-movie-sources-v1", "api.ukuapi88.com",
                          # cj.rycjapi.com blocked on device 2026-12-18;
                          # official backup ryzy1.tv (ryzyw.com notice).
@@ -160,6 +160,13 @@ jobs:
           with zipfile.ZipFile(apk) as archive:
               if "assets/clint-ext/home/movie.html" not in archive.namelist():
                   raise SystemExit("Movie page must be its own page (movie.html), not mixed into AV home")
+              # Independent play page (2026-12-18): detail/player must not
+              # stack under the result list again.
+              if "assets/clint-ext/home/play.html" not in archive.namelist():
+                  raise SystemExit("Play page must be its own page (play.html)")
+              movie_html = archive.read("assets/clint-ext/home/movie.html").decode()
+              if "movie-detail" in movie_html:
+                  raise SystemExit("movie.html must not stack detail/player under results; use play.html")
           if "cj.rycjapi.com" in home_js:
               raise SystemExit("Blocked ruyi domain cj.rycjapi.com must not ship; use official backup ryzy1.tv")
           if "clone().text()" in home_js:

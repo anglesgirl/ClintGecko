@@ -95,3 +95,12 @@ footer a { color: #d9b8ff; }
 .episode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 .episode-button { min-height: 38px; padding: 6px 4px; border: 1px solid #453850; border-radius: 9px; background: #25202b; color: #eee; font: inherit; font-size: 12px; overflow-wrap: anywhere; }
 .episode-button.active { background: #bb86fc; color: #24152b; border-color: #bb86fc; font-weight: 800; }
+
+.play-page { padding-bottom: 10px; }
+.play-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.play-back { display: inline-flex; align-items: center; text-decoration: none; font-weight: 750; }
+.play-player-wrap { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5; }
+.play-title { margin: 12px 2px 4px; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+.source-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+.source-switch-button { min-height: 36px; padding: 6px 12px; border: 1px solid #453850; border-radius: 999px; background: #25202b; color: #eee; font: inherit; font-size: 12px; }
+.source-switch-button.active { background: #bb86fc; color: #24152b; border-color: #bb86fc; font-weight: 800; }

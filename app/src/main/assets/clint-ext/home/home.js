@@ -693,7 +693,7 @@
         link.addEventListener("click", event => {
           event.preventDefault();
           persistSearchState();
-          openMovieDetail(site, item);
+          openPlayPage(site, item);
         });
       }
       link.append(content);
@@ -916,50 +916,49 @@
     }
   }
 
-  const movieDetail = document.getElementById("movie-detail");
-  const movieDetailTitle = document.getElementById("movie-detail-title");
-  const movieDetailMeta = document.getElementById("movie-detail-meta");
-  const moviePlayer = document.getElementById("movie-player");
-  const moviePlayerOpen = document.getElementById("movie-player-open");
-  const movieEpisodes = document.getElementById("movie-episodes");
-
-  function openMovieDetail(site, item) {
-    movieDetailTitle.textContent = item.title;
-    movieDetailMeta.textContent =
-      `${site.name}${item.meta ? ` · ${item.meta}` : ""} · 共 ${item.episodes.length} 集`;
-    movieEpisodes.replaceChildren();
-    item.episodes.forEach((episode, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "episode-button";
-      button.textContent = episode.name;
-      button.addEventListener("click", () => {
-        movieEpisodes.querySelectorAll(".episode-button.active")
-          .forEach(active => active.classList.remove("active"));
-        button.classList.add("active");
-        moviePlayerOpen.href = episode.url;
-        moviePlayer.src = episode.url;
-        moviePlayer.play().catch(() => {
-          report("页内播放未启动，可用下方链接在新标签打开当前集。", true);
+  // Independent play page (2026-12-18, modelled on 2BTV): clicking a
+  // movie result used to stack the detail/player under the result list.
+  // Now the payload (this item plus same-title items from other sources,
+  // for source switching) goes to localStorage and we navigate to
+  // play.html; returning restores results/scroll from persisted state.
+  const PLAY_KEY = "clint-movie-play-v1";
+  function normalizeTitle(title) {
+    return String(title || "").toLowerCase().replace(/[\s\u3000·・:：\-—_()（）\[\]]+/g, "");
+  }
+  function openPlayPage(site, item) {
+    const wanted = normalizeTitle(item.title);
+    const variants = [];
+    let current = 0;
+    activeSites().forEach(other => {
+      const result = results.get(other.id);
+      if (!result || !Array.isArray(result.items)) return;
+      result.items.forEach(candidate => {
+        if (!candidate.episodes?.length) return;
+        if (normalizeTitle(candidate.title) !== wanted) return;
+        if (candidate === item) current = variants.length;
+        variants.push({
+          sourceName: other.name,
+          meta: candidate.meta || "",
+          episodes: candidate.episodes.slice(0, 300)
+            .map(ep => ({ name: ep.name, url: ep.url }))
         });
       });
-      movieEpisodes.append(button);
-      if (index === 0) {
-        button.classList.add("active");
-        moviePlayerOpen.href = episode.url;
-        moviePlayer.src = episode.url;
-      }
     });
-    movieDetail.hidden = false;
-    movieDetail.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function closeMovieDetail() {
-    moviePlayer.pause();
-    moviePlayer.removeAttribute("src");
-    moviePlayer.load();
-    movieDetail.hidden = true;
-    resultsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (variants.length === 0) {
+      variants.push({
+        sourceName: site.name,
+        meta: item.meta || "",
+        episodes: item.episodes.slice(0, 300).map(ep => ({ name: ep.name, url: ep.url }))
+      });
+      current = 0;
+    }
+    try {
+      localStorage.setItem(PLAY_KEY, JSON.stringify({
+        title: item.title, current, variants, savedAt: Date.now()
+      }));
+    } catch (_) {}
+    persistSearchState();
+    window.location.href = "play.html";
   }
 
   // Collection APIs send no CORS headers and several are http-only;
@@ -1311,7 +1310,6 @@
 
   // AV and movie are separate pages (index.html / movie.html) with
   // their own search box, sources and results; tabs just navigate.
-  document.getElementById("movie-detail-close")?.addEventListener("click", closeMovieDetail);
   input.addEventListener("keydown", event => {
     if (event.key !== "Enter") return;
     const query = currentQuery();

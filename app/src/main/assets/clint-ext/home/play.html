@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https: http:; media-src https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>播放</title>
+  <link rel="stylesheet" href="home.css">
+  <script src="play.js" defer></script>
+</head>
+<body data-mode="play">
+  <!-- 独立播放页（2026-12-18，参考 2BTV 播放页）：播放器置顶、片名信息、
+       换源、选集。数据由 movie.html 点击结果时写入 localStorage，
+       返回搜索页走持久化恢复，零请求。 -->
+  <main class="page play-page">
+    <div class="play-topbar">
+      <a class="close-results play-back" href="movie.html">← 返回结果</a>
+      <span class="engine-badge">电影播放</span>
+    </div>
+    <div class="play-player-wrap">
+      <video id="play-player" class="movie-player" controls playsinline preload="auto"></video>
+    </div>
+    <p id="play-status" class="status" role="status" aria-live="polite"></p>
+    <h1 id="play-title" class="play-title">—</h1>
+    <p id="play-meta" class="search-summary"></p>
+    <p class="movie-player-note">播放不了时可<a id="play-open" href="#" target="_blank" rel="noopener">在新标签打开当前集 m3u8</a>（走浏览器嗅探/下载），或换个源试试。</p>
+    <section id="play-sources-section" aria-labelledby="play-sources-heading" hidden>
+      <div class="section-heading"><h2 id="play-sources-heading">换源</h2><span>同片其他来源</span></div>
+      <div id="play-sources" class="source-switch"></div>
+    </section>
+    <section aria-labelledby="play-episodes-heading">
+      <div class="section-heading"><h2 id="play-episodes-heading">选集</h2><span id="play-episode-count"></span></div>
+      <div id="play-episodes" class="episode-grid" aria-label="分集列表"></div>
+    </section>
+  </main>
+</body>
+</html>
