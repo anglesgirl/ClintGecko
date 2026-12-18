@@ -63,14 +63,14 @@
   const MOVIE_SOURCES_KEY = "clint-movie-sources-v1";
   const DEFAULT_MOVIE_SOURCES = [
     { id: "lz", name: "量子", kind: "vod", host: "cj.lziapi.com", api: "https://cj.lziapi.com/api.php/provide/vod/" },
-    { id: "bf", name: "暴风", kind: "vod", host: "bfzyapi.com", api: "http://bfzyapi.com/api.php/provide/vod/" },
-    { id: "ff", name: "非凡", kind: "vod", host: "cj.ffzyapi.com", api: "http://cj.ffzyapi.com/api.php/provide/vod/" },
+    { id: "bf", name: "暴风", kind: "vod", host: "bfzyapi.com", api: "https://bfzyapi.com/api.php/provide/vod/" },
+    { id: "ff", name: "非凡", kind: "vod", host: "cj.ffzyapi.com", api: "https://cj.ffzyapi.com/api.php/provide/vod/" },
     { id: "360zy", name: "360zy", kind: "vod", host: "360zy.com", api: "https://360zy.com/api.php/provide/vod/" },
     { id: "modu", name: "魔都", kind: "vod", host: "caiji.moduapi.cc", api: "http://caiji.moduapi.cc/api.php/provide/vod/" },
     { id: "ikun", name: "ikun", kind: "vod", host: "ikunzyapi.com", api: "http://ikunzyapi.com/api.php/provide/vod/" },
     { id: "ry", name: "如意", kind: "vod", host: "cj.rycjapi.com", api: "http://cj.rycjapi.com/api.php/provide/vod/" },
-    { id: "hongniu", name: "红牛", kind: "vod", host: "hongniuzy2.com", api: "http://hongniuzy2.com/api.php/provide/vod/" },
-    { id: "uku", name: "U酷", kind: "vod", host: "api.ukuapi.com", api: "http://api.ukuapi.com/api.php/provide/vod/" },
+    { id: "hongniu", name: "红牛", kind: "vod", host: "hongniuzy2.com", api: "https://hongniuzy2.com/api.php/provide/vod/" },
+    { id: "uku", name: "U酷", kind: "vod", host: "api.ukuapi88.com", api: "https://api.ukuapi88.com/api.php/provide/vod/" },
     { id: "huaren", name: "华人直播", kind: "huaren", host: "huaren.live", api: "https://huaren.live/index.php/ajax/suggest" }
   ];
 
@@ -99,7 +99,7 @@
   }
 
   const movieSites = loadMovieSources();
-  let mode = "av";
+  let mode = document.body.dataset.mode === "movie" ? "movie" : "av";
   function activeSites() {
     return mode === "movie" ? movieSites : sites;
   }
@@ -894,7 +894,17 @@
     }
     let response = null;
     try {
-      response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "omit" });
+      try {
+        response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "omit" });
+      } catch (firstError) {
+        // Some collection APIs answer on only one scheme from mainland
+        // networks (or redirect http->https to a host CSP rejects);
+        // retry once on the other scheme before giving up.
+        if (signal.aborted) throw firstError;
+        const altUrl = requestUrl.startsWith("https://")
+          ? "http://" + requestUrl.slice(8) : "https://" + requestUrl.slice(7);
+        response = await fetch(altUrl, { signal, cache: "no-store", credentials: "omit" });
+      }
       throwIfAborted(signal);
       if (response.status === 429) {
         await cancelResponseBody(response);
@@ -1143,7 +1153,7 @@
         renderResult(site, {
           status: "NETWORK_ERROR",
           items: [],
-          message: "Gecko 网络访问失败，已释放本次查询；请检查网络或点重试。",
+          message: `Gecko 网络访问失败（${error?.name || "Error"}: ${String(error?.message || error).slice(0, 120)}），已释放本次查询；请检查网络或点重试。`,
           actionUrl: allowsUrl(openUrl, site) ? openUrl : "",
           actionLabel: "直接打开 AvJoy 搜索页"
         }, task);
@@ -1202,46 +1212,9 @@
     return sourceControls.querySelectorAll("input[type=checkbox]");
   }
 
-  const MODE_KEY = "clint-home-mode-v1";
-  function setMode(nextMode, restore = true) {
-    if (nextMode !== "av" && nextMode !== "movie") return;
-    generation++;
-    cancelSearchWork();
-    closeMovieDetailQuiet();
-    mode = nextMode;
-    try { localStorage.setItem(MODE_KEY, mode); } catch (_) {}
-    document.getElementById("mode-av").classList.toggle("active", mode === "av");
-    document.getElementById("mode-movie").classList.toggle("active", mode === "movie");
-    document.getElementById("mode-av").setAttribute("aria-selected", String(mode === "av"));
-    document.getElementById("mode-movie").setAttribute("aria-selected", String(mode === "movie"));
-    input.placeholder = mode === "movie" ? "输入电影或电视剧名…" : "输入番号或搜索关键词…";
-    document.getElementById("movie-sites").hidden = mode !== "movie";
-    results.clear();
-    cards.clear();
-    selectedSites = [];
-    activeQuery = "";
-    sourceResults.replaceChildren();
-    resultsPanel.hidden = true;
-    createSourceControls();
-    report("");
-    if (restore) restoreSearchState();
-  }
-
-  function closeMovieDetailQuiet() {
-    if (movieDetail.hidden) return;
-    moviePlayer.pause();
-    moviePlayer.removeAttribute("src");
-    moviePlayer.load();
-    movieDetail.hidden = true;
-  }
-
-  document.getElementById("mode-av").addEventListener("click", () => {
-    if (mode !== "av") setMode("av");
-  });
-  document.getElementById("mode-movie").addEventListener("click", () => {
-    if (mode !== "movie") setMode("movie");
-  });
-  document.getElementById("movie-detail-close").addEventListener("click", closeMovieDetail);
+  // AV and movie are separate pages (index.html / movie.html) with
+  // their own search box, sources and results; tabs just navigate.
+  document.getElementById("movie-detail-close")?.addEventListener("click", closeMovieDetail);
   input.addEventListener("keydown", event => {
     if (event.key !== "Enter") return;
     const query = currentQuery();
@@ -1284,11 +1257,7 @@
     if (document.visibilityState === "hidden") persistSearchState();
   });
 
-  let savedMode = "av";
-  try { savedMode = localStorage.getItem(MODE_KEY) || "av"; } catch (_) {}
-  if (savedMode === "movie") {
-    setMode("movie");
-  } else {
-    restoreSearchState();
-  }
+  // Restore after first paint so opening the home page stays snappy
+  // even with a full saved result set to re-render.
+  requestAnimationFrame(() => setTimeout(restoreSearchState, 0));
 })();

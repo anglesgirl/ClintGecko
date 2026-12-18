@@ -86,7 +86,7 @@ footer a { color: #d9b8ff; }
   .source-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-.mode-tab { min-height: 42px; border: 1px solid #5a486d; border-radius: 12px; background: #201b25; color: #d9c7ef; font: inherit; font-size: 14px; font-weight: 800; }
+.mode-tab { display:flex; align-items:center; justify-content:center; text-decoration:none; min-height: 42px; border: 1px solid #5a486d; border-radius: 12px; background: #201b25; color: #d9c7ef; font: inherit; font-size: 14px; font-weight: 800; }
 .mode-tab.active { background: #bb86fc; color: #24152b; border-color: #bb86fc; }
 .movie-detail { margin-bottom: 20px; }
 .movie-player { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; }

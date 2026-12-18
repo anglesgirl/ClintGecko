@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://missav.ws https://*.missav.ws https://jable.tv https://*.jable.tv https://avjoy.me https://*.avjoy.me https://pigav.com https://*.pigav.com https://avtoday.io https://*.avtoday.io https://javhdporn.net https://*.javhdporn.net https://7mmtv.sx https://*.7mmtv.sx https://avple.tv https://*.avple.tv https://whos.tv https://*.whos.tv https://javday.app https://*.javday.app https://supjav.com https://*.supjav.com https://javrate.com https://*.javrate.com https://rou.video https://*.rou.video https://cj.lziapi.com http://cj.lziapi.com https://bfzyapi.com http://bfzyapi.com https://cj.ffzyapi.com http://cj.ffzyapi.com https://360zy.com http://360zy.com https://caiji.moduapi.cc http://caiji.moduapi.cc https://ikunzyapi.com http://ikunzyapi.com https://cj.rycjapi.com http://cj.rycjapi.com https://hongniuzy2.com http://hongniuzy2.com https://api.ukuapi88.com http://api.ukuapi88.com https://api.ukuapi.com http://api.ukuapi.com https://huaren.live https://*.huaren.live; script-src 'self'; style-src 'self'; img-src 'self' data: https: http:; media-src https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Clint 浏览器首页测试版</title>
+  <link rel="stylesheet" href="home.css">
+  <script src="home.js" defer></script>
+</head>
+<body data-mode="movie">
+  <!--
+    首页视觉与布局改编自 JavBrowser app/src/main/java/com/example/javbrowser/MainActivity.kt
+    （loadLandingPage）。本测试分支按 GPL-3.0-only 处理；已检查的源码未包含独立版权声明。
+    综合搜索由此扩展页直接调用 Gecko fetch，再在本页解析和渲染；不经过原生搜索网络路径。
+    榜单与近三日新片仍走 Clint 原有的首页功能桥接。
+  -->
+  <main class="page">
+    <header class="title-row">
+      <div>
+        <p class="eyebrow">浏览器起始页</p>
+        <h1>Clint 浏览器</h1>
+      </div>
+      <span class="engine-badge">GeckoView</span>
+    </header>
+
+    <div class="mode-tabs" role="tablist" aria-label="搜索模式">
+      <a class="mode-tab" href="index.html">AV 搜索</a>
+      <a class="mode-tab active" href="movie.html" aria-current="page">电影搜索</a>
+    </div>
+
+    <div class="search-container">
+      <label class="sr-only" for="search-input">输入搜索内容</label>
+      <input id="search-input" class="search-box" type="search" maxlength="256"
+             placeholder="输入电影或电视剧名…" autocomplete="off" autocapitalize="off"
+             spellcheck="false">
+      <div class="search-actions">
+        <button id="unified-search" class="search-button" type="button">综合搜索</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </div>
+
+    <details id="search-source-picker" class="source-picker" open>
+      <summary>
+        <strong>综合搜索来源</strong>
+        <span>默认全选 · 可调整</span>
+      </summary>
+      <div class="source-picker-tools">
+        <span>结果将在当前主页整理显示</span>
+        <div class="selection-buttons">
+          <button id="search-select-all" type="button">全选</button>
+          <button id="search-select-none" type="button">清空</button>
+        </div>
+      </div>
+      <div id="search-source-controls" class="source-controls" aria-label="综合搜索来源"></div>
+    </details>
+
+    <section id="search-results" class="search-results" aria-labelledby="search-results-heading" hidden>
+      <div class="results-toolbar">
+        <div>
+          <p class="eyebrow">本页搜索结果</p>
+          <h2 id="search-results-heading">电影搜索</h2>
+        </div>
+        <button id="search-close-results" class="close-results" type="button">收起</button>
+      </div>
+      <p id="search-summary" class="search-summary" role="status" aria-live="polite">尚未开始搜索。</p>
+      <div id="search-source-results" class="source-results"></div>
+    </section>
+
+    <section id="movie-detail" class="movie-detail" aria-labelledby="movie-detail-title" hidden>
+      <div class="results-toolbar">
+        <div>
+          <p class="eyebrow">电影详情</p>
+          <h2 id="movie-detail-title">—</h2>
+        </div>
+        <button id="movie-detail-close" class="close-results" type="button">返回结果</button>
+      </div>
+      <p id="movie-detail-meta" class="search-summary"></p>
+      <video id="movie-player" class="movie-player" controls playsinline preload="none"></video>
+      <p class="movie-player-note">播放不了时可<a id="movie-player-open" href="#" target="_blank" rel="noopener">在新标签打开当前集 m3u8</a>（走浏览器嗅探/下载）。</p>
+      <div id="movie-episodes" class="episode-grid" aria-label="分集列表"></div>
+    </section>
+
+    <section aria-labelledby="browser-heading">
+      <div class="section-heading">
+        <h2 id="browser-heading">浏览器功能</h2>
+        <span>由 Clint 管理</span>
+      </div>
+      <nav class="quick-grid" aria-label="浏览器功能">
+        <button type="button" data-action="bookmarks"><span class="quick-icon">◆</span>书签</button>
+        <button type="button" data-action="history"><span class="quick-icon">◷</span>历史记录</button>
+        <button type="button" data-action="downloads"><span class="quick-icon">↓</span>下载</button>
+      </nav>
+    </section>
+
+
+
+    <section id="movie-sites" aria-labelledby="movie-sites-heading">
+      <div class="section-heading">
+        <h2 id="movie-sites-heading">电影网站</h2>
+        <span>直达打开</span>
+      </div>
+      <div class="site-grid">
+        <a href="https://huaren.live/">华人直播</a>
+        <a href="https://www.uvod.tv/">优视频</a>
+        <a href="http://kubb.tv/">酷播</a>
+      </div>
+    </section>
+
+    <footer>
+      页面由 Clint Gecko 测试分支提供。播放器、嗅探、下载、Cookie、书签、标签页等浏览器功能仍由 Clint 管理。<br>
+      本页面依 GPL-3.0-only 提供，不附带任何保证。<a href="SOURCES.md">来源说明</a> ·
+      <a href="LICENSE">GNU GPL 第 3 版</a>。
+    </footer>
+  </main>
+</body>
+</html>

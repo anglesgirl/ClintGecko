@@ -145,9 +145,12 @@ jobs:
                          "DEFAULT_MOVIE_SOURCES", "cj.lziapi.com",
                          "bfzyapi.com", "parseVodApi", "parseHuarenSuggest",
                          "openMovieDetail", "clint-movie-search-state-v1",
-                         "clint-movie-sources-v1"):
+                         "clint-movie-sources-v1", "api.ukuapi88.com"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
+          with zipfile.ZipFile(apk) as archive:
+              if "assets/clint-ext/home/movie.html" not in archive.namelist():
+                  raise SystemExit("Movie page must be its own page (movie.html), not mixed into AV home")
           if "clone().text()" in home_js:
               raise SystemExit("home.js must not clone response bodies (unread original pins connection)")
           # uBlock must install from the bundled XPI through the setup

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://missav.ws https://*.missav.ws https://jable.tv https://*.jable.tv https://avjoy.me https://*.avjoy.me https://pigav.com https://*.pigav.com https://avtoday.io https://*.avtoday.io https://javhdporn.net https://*.javhdporn.net https://7mmtv.sx https://*.7mmtv.sx https://avple.tv https://*.avple.tv https://whos.tv https://*.whos.tv https://javday.app https://*.javday.app https://supjav.com https://*.supjav.com https://javrate.com https://*.javrate.com https://rou.video https://*.rou.video https://cj.lziapi.com http://cj.lziapi.com https://bfzyapi.com http://bfzyapi.com https://cj.ffzyapi.com http://cj.ffzyapi.com https://360zy.com http://360zy.com https://caiji.moduapi.cc http://caiji.moduapi.cc https://ikunzyapi.com http://ikunzyapi.com https://cj.rycjapi.com http://cj.rycjapi.com https://hongniuzy2.com http://hongniuzy2.com https://api.ukuapi.com http://api.ukuapi.com https://huaren.live https://*.huaren.live; script-src 'self'; style-src 'self'; img-src 'self' data: https: http:; media-src https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://missav.ws https://*.missav.ws https://jable.tv https://*.jable.tv https://avjoy.me https://*.avjoy.me https://pigav.com https://*.pigav.com https://avtoday.io https://*.avtoday.io https://javhdporn.net https://*.javhdporn.net https://7mmtv.sx https://*.7mmtv.sx https://avple.tv https://*.avple.tv https://whos.tv https://*.whos.tv https://javday.app https://*.javday.app https://supjav.com https://*.supjav.com https://javrate.com https://*.javrate.com https://rou.video https://*.rou.video https://cj.lziapi.com http://cj.lziapi.com https://bfzyapi.com http://bfzyapi.com https://cj.ffzyapi.com http://cj.ffzyapi.com https://360zy.com http://360zy.com https://caiji.moduapi.cc http://caiji.moduapi.cc https://ikunzyapi.com http://ikunzyapi.com https://cj.rycjapi.com http://cj.rycjapi.com https://hongniuzy2.com http://hongniuzy2.com https://api.ukuapi88.com http://api.ukuapi88.com https://api.ukuapi.com http://api.ukuapi.com https://huaren.live https://*.huaren.live; script-src 'self'; style-src 'self'; img-src 'self' data: https: http:; media-src https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Clint 浏览器首页测试版</title>
   <link rel="stylesheet" href="home.css">
   <script src="home.js" defer></script>
 </head>
-<body>
+<body data-mode="av">
   <!--
     首页视觉与布局改编自 JavBrowser app/src/main/java/com/example/javbrowser/MainActivity.kt
     （loadLandingPage）。本测试分支按 GPL-3.0-only 处理；已检查的源码未包含独立版权声明。
@@ -25,8 +25,8 @@
     </header>
 
     <div class="mode-tabs" role="tablist" aria-label="搜索模式">
-      <button id="mode-av" class="mode-tab active" type="button" role="tab" aria-selected="true">AV 搜索</button>
-      <button id="mode-movie" class="mode-tab" type="button" role="tab" aria-selected="false">电影搜索</button>
+      <a class="mode-tab active" href="index.html" aria-current="page">AV 搜索</a>
+      <a class="mode-tab" href="movie.html">电影搜索</a>
     </div>
 
     <div class="search-container">
@@ -67,19 +67,6 @@
       <div id="search-source-results" class="source-results"></div>
     </section>
 
-    <section id="movie-detail" class="movie-detail" aria-labelledby="movie-detail-title" hidden>
-      <div class="results-toolbar">
-        <div>
-          <p class="eyebrow">电影详情</p>
-          <h2 id="movie-detail-title">—</h2>
-        </div>
-        <button id="movie-detail-close" class="close-results" type="button">返回结果</button>
-      </div>
-      <p id="movie-detail-meta" class="search-summary"></p>
-      <video id="movie-player" class="movie-player" controls playsinline preload="none"></video>
-      <p class="movie-player-note">播放不了时可<a id="movie-player-open" href="#" target="_blank" rel="noopener">在新标签打开当前集 m3u8</a>（走浏览器嗅探/下载）。</p>
-      <div id="movie-episodes" class="episode-grid" aria-label="分集列表"></div>
-    </section>
 
     <section aria-labelledby="browser-heading">
       <div class="section-heading">
@@ -139,17 +126,6 @@
       </div>
     </section>
 
-    <section id="movie-sites" aria-labelledby="movie-sites-heading" hidden>
-      <div class="section-heading">
-        <h2 id="movie-sites-heading">电影网站</h2>
-        <span>直达打开</span>
-      </div>
-      <div class="site-grid">
-        <a href="https://huaren.live/">华人直播</a>
-        <a href="https://www.uvod.tv/">优视频</a>
-        <a href="http://kubb.tv/">酷播</a>
-      </div>
-    </section>
 
     <footer>
       页面由 Clint Gecko 测试分支提供。播放器、嗅探、下载、Cookie、书签、标签页等浏览器功能仍由 Clint 管理。<br>
