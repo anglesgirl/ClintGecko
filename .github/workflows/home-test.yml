@@ -148,7 +148,13 @@ jobs:
                          "clint-movie-sources-v1", "api.ukuapi88.com",
                          # cj.rycjapi.com blocked on device 2026-12-18;
                          # official backup ryzy1.tv (ryzyw.com notice).
-                         "ryzy1.tv"):
+                         "ryzy1.tv",
+                         # 30-minute per-source search cache (2026-12-18):
+                         # repeat search hits cache, failures never cached,
+                         # retry evicts.
+                         "SEARCH_CACHE_TTL_MS = 30 * 60 * 1000",
+                         "cachedResult", "storeCachedResult",
+                         "evictCachedResult"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           with zipfile.ZipFile(apk) as archive:

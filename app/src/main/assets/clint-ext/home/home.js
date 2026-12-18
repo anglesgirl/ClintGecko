@@ -32,6 +32,17 @@
     movie: "clint-movie-search-state-v1"
   };
   const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
+  // Repeat searches within 30 minutes return cached per-source results
+  // (2026-12-18 user request), keyed by page + normalized query + source
+  // so a changed source selection still hits for the overlapping sources.
+  // Only SUCCESS/EMPTY are cached: a failed source must never be pinned
+  // by cache, and the per-source retry button always bypasses/evicts.
+  const SEARCH_CACHE_KEYS = {
+    av: "clint-home-search-cache-v1",
+    movie: "clint-movie-search-cache-v1"
+  };
+  const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
+  const SEARCH_CACHE_MAX_ENTRIES = 60;
   const EMPTY_MARKERS = ["no results", "no result", "未找到", "没有结果", "无结果", "検索結果がありません"];
   const fc2Code = /^FC2[-_ ]*(?:PPV[-_ ]*)?(\d{5,10})$/i;
   const regularCode = /^([A-Z]{2,10})[-_ ]?(\d{1,10}(?:-\d{2,5})?)$/i;
@@ -127,22 +138,7 @@
     try {
       const savedResults = {};
       results.forEach((result, siteId) => {
-        savedResults[siteId] = {
-          status: result.status,
-          message: result.message,
-          actionUrl: result.actionUrl || "",
-          actionLabel: result.actionLabel || "",
-          items: result.items.slice(0, 60).map(item => ({
-            title: item.title,
-            url: item.url,
-            code: item.code || null,
-            imageUrl: item.imageUrl || "",
-            meta: item.meta || "",
-            episodes: Array.isArray(item.episodes)
-              ? item.episodes.slice(0, 300).map(ep => ({ name: ep.name, url: ep.url }))
-              : []
-          }))
-        };
+        savedResults[siteId] = serializeResult(result);
       });
       localStorage.setItem(searchStateKey(), JSON.stringify({
         v: 1,
@@ -160,6 +156,90 @@
 
   function clearPersistedSearchState() {
     try { localStorage.removeItem(searchStateKey()); } catch (_) {}
+  }
+
+  function serializeResult(result) {
+    return {
+      status: result.status,
+      // Never persist the cache-age suffix; it would go stale on restore.
+      message: String(result.message || "").replace(/（缓存结果，\d+ 分钟前；点重试可重新查询）$/, ""),
+      actionUrl: result.actionUrl || "",
+      actionLabel: result.actionLabel || "",
+      items: result.items.slice(0, 60).map(item => ({
+        title: item.title,
+        url: item.url,
+        code: item.code || null,
+        imageUrl: item.imageUrl || "",
+        meta: item.meta || "",
+        episodes: Array.isArray(item.episodes)
+          ? item.episodes.slice(0, 300).map(ep => ({ name: ep.name, url: ep.url }))
+          : []
+      }))
+    };
+  }
+
+  function searchCacheKey(query, siteId) {
+    return `${query.trim().toLowerCase()}\n${siteId}`;
+  }
+
+  function loadSearchCache() {
+    let cache = {};
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SEARCH_CACHE_KEYS[mode]) || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) cache = parsed;
+    } catch (_) {}
+    const now = Date.now();
+    let pruned = false;
+    for (const key of Object.keys(cache)) {
+      const entry = cache[key];
+      if (!entry || typeof entry.savedAt !== "number" ||
+          now - entry.savedAt < 0 || now - entry.savedAt > SEARCH_CACHE_TTL_MS) {
+        delete cache[key];
+        pruned = true;
+      }
+    }
+    if (pruned) saveSearchCache(cache);
+    return cache;
+  }
+
+  function saveSearchCache(cache) {
+    try {
+      const keys = Object.keys(cache)
+        .sort((a, b) => (cache[a].savedAt || 0) - (cache[b].savedAt || 0));
+      while (keys.length > SEARCH_CACHE_MAX_ENTRIES) delete cache[keys.shift()];
+      localStorage.setItem(SEARCH_CACHE_KEYS[mode], JSON.stringify(cache));
+    } catch (_) {
+      // Quota: drop the oldest half and retry once; cache is best-effort.
+      try {
+        const keys = Object.keys(cache)
+          .sort((a, b) => (cache[a].savedAt || 0) - (cache[b].savedAt || 0));
+        keys.slice(0, Math.ceil(keys.length / 2)).forEach(key => delete cache[key]);
+        localStorage.setItem(SEARCH_CACHE_KEYS[mode], JSON.stringify(cache));
+      } catch (_) {}
+    }
+  }
+
+  function cachedResult(site, query) {
+    const entry = loadSearchCache()[searchCacheKey(query, site.id)];
+    if (!entry) return null;
+    const result = sanitizeSavedResult(site, entry.result);
+    if (!result || (result.status !== "SUCCESS" && result.status !== "EMPTY")) return null;
+    const minutes = Math.max(0, Math.round((Date.now() - entry.savedAt) / 60000));
+    result.message = `${result.message}（缓存结果，${minutes} 分钟前；点重试可重新查询）`;
+    result.fromCache = true;
+    return result;
+  }
+
+  function storeCachedResult(site, query, result) {
+    if (result.fromCache || (result.status !== "SUCCESS" && result.status !== "EMPTY")) return;
+    const cache = loadSearchCache();
+    cache[searchCacheKey(query, site.id)] = { savedAt: Date.now(), result: serializeResult(result) };
+    saveSearchCache(cache);
+  }
+
+  function evictCachedResult(site, query) {
+    const cache = loadSearchCache();
+    if (delete cache[searchCacheKey(query, site.id)]) saveSearchCache(cache);
   }
 
   function sanitizeSavedResult(site, raw) {
@@ -640,6 +720,7 @@
       openSource.textContent = result.actionLabel || "在新标签打开来源搜索页";
       card.list.append(openSource);
     }
+    if (!restoringSearch && activeQuery) storeCachedResult(site, activeQuery, result);
     persistSearchState();
     updateSummary();
   }
@@ -1067,6 +1148,7 @@
 
   function enqueueSource(site, requestGeneration, retry = false) {
     if (requestGeneration !== generation || !activeQuery) return;
+    if (retry) evictCachedResult(site, activeQuery);
     const alreadyQueued = queuedTasks.some(task => task.site.id === site.id);
     const alreadyActive = Array.from(activeTasks).some(task => task.site.id === site.id);
     if (alreadyQueued || alreadyActive) return;
@@ -1194,8 +1276,23 @@
     });
     persistSearchState();
     scheduleBudgetTimer();
-    report(`正在从 ${selected.length} 个所选来源搜索（同时 ${MAX_CONCURRENT_SOURCES} 个，${SEARCH_BUDGET_MS / 1000} 秒内结束）…`);
-    selected.forEach(site => enqueueSource(site, thisGeneration));
+    const toFetch = [];
+    let cacheHits = 0;
+    selected.forEach(site => {
+      const hit = cachedResult(site, query);
+      if (hit) {
+        cacheHits++;
+        renderResult(site, hit, { generation: thisGeneration, rendered: false });
+      } else {
+        toFetch.push(site);
+      }
+    });
+    if (toFetch.length === 0) {
+      report(`全部 ${selected.length} 个来源命中 30 分钟内缓存，未重新请求；点各来源重试可刷新。`);
+    } else {
+      report(`正在从 ${toFetch.length} 个来源搜索${cacheHits ? `（另 ${cacheHits} 个命中缓存）` : ""}（同时 ${MAX_CONCURRENT_SOURCES} 个，${SEARCH_BUDGET_MS / 1000} 秒内结束）…`);
+      toFetch.forEach(site => enqueueSource(site, thisGeneration));
+    }
     resultsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
