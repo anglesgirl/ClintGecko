@@ -68,7 +68,7 @@
     { id: "360zy", name: "360zy", kind: "vod", host: "360zy.com", api: "https://360zy.com/api.php/provide/vod/" },
     { id: "modu", name: "魔都", kind: "vod", host: "caiji.moduapi.cc", api: "http://caiji.moduapi.cc/api.php/provide/vod/" },
     { id: "ikun", name: "ikun", kind: "vod", host: "ikunzyapi.com", api: "http://ikunzyapi.com/api.php/provide/vod/" },
-    { id: "ry", name: "如意", kind: "vod", host: "cj.rycjapi.com", api: "http://cj.rycjapi.com/api.php/provide/vod/" },
+    { id: "ry", name: "如意", kind: "vod", host: "ryzy1.tv", api: "https://ryzy1.tv/api.php/provide/vod/" },
     { id: "hongniu", name: "红牛", kind: "vod", host: "hongniuzy2.com", api: "https://hongniuzy2.com/api.php/provide/vod/" },
     { id: "uku", name: "U酷", kind: "vod", host: "api.ukuapi88.com", api: "https://api.ukuapi88.com/api.php/provide/vod/" },
     { id: "huaren", name: "华人直播", kind: "huaren", host: "huaren.live", api: "https://huaren.live/index.php/ajax/suggest" }

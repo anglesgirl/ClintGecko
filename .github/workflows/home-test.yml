@@ -145,12 +145,17 @@ jobs:
                          "DEFAULT_MOVIE_SOURCES", "cj.lziapi.com",
                          "bfzyapi.com", "parseVodApi", "parseHuarenSuggest",
                          "openMovieDetail", "clint-movie-search-state-v1",
-                         "clint-movie-sources-v1", "api.ukuapi88.com"):
+                         "clint-movie-sources-v1", "api.ukuapi88.com",
+                         # cj.rycjapi.com blocked on device 2026-12-18;
+                         # official backup ryzy1.tv (ryzyw.com notice).
+                         "ryzy1.tv"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           with zipfile.ZipFile(apk) as archive:
               if "assets/clint-ext/home/movie.html" not in archive.namelist():
                   raise SystemExit("Movie page must be its own page (movie.html), not mixed into AV home")
+          if "cj.rycjapi.com" in home_js:
+              raise SystemExit("Blocked ruyi domain cj.rycjapi.com must not ship; use official backup ryzy1.tv")
           if "clone().text()" in home_js:
               raise SystemExit("home.js must not clone response bodies (unread original pins connection)")
           # uBlock must install from the bundled XPI through the setup
