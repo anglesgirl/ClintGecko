@@ -64,7 +64,13 @@
     { id: "supjav", name: "SUPJAV", host: "supjav.com", makeUrl: q => `https://supjav.com/?s=${encodeParam(q)}`, linkSelector: ".post a.img[href], .post h3 a[href]", cardSelector: ".post", detailPath: /^\/(?:zh\/|en\/|ja\/)?[0-9]+\.html$/i, emptySelector: ".no-results" },
     { id: "javrate", name: "JavRate", host: "javrate.com", makeUrl: q => `https://www.javrate.com/search/a%E7%89%87/${encodePath(q.toLowerCase())}/?tab=movie`, linkSelector: ".mgn-item a.movie-card-link[href]", cardSelector: ".mgn-item", detailPath: /^\/movie\/detail\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/i, emptySelector: ".search-page .search-stats-detail" },
     { id: "rou_video", name: "ROU · 影片", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
-    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" }
+    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
+    // javchu.com is an independent site (2026-12-20 user correction,
+    // not a Hanime1 mirror) with the same page structure: server-
+    // rendered /search?query=, horizontal-card -> /watch?v=<code>.
+    // Detail page serves current video addresses; old cached video
+    // URLs no longer play, so always open the live detail page.
+    { id: "javchu", name: "JavChu", host: "javchu.com", makeUrl: q => `https://javchu.com/search?query=${encodeParam(q)}`, linkSelector: ".content-padding-new a[href*='/watch'], .home-rows-videos-wrapper a[href*='/watch']", cardSelector: "div[class^='horizontal-card']", detailPath: /^\/watch\/?$/, emptySelector: ".no-results, .no-result" }
   ];
 
   // Anime page (2026-12-20 user request): 里番 sources live on their
