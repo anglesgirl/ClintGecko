@@ -155,9 +155,14 @@ jobs:
                          "SEARCH_CACHE_TTL_MS = 30 * 60 * 1000",
                          "cachedResult", "storeCachedResult",
                          "evictCachedResult",
-                         # 里番 sources (2026-12-19): Hanime1 HTML search
-                         # + Iwara JSON API search.
-                         "hanime1.me", "api.iwara.tv", "parseIwara"):
+                         # Anime page (2026-12-20): 里番 sources moved
+                         # off AV page; Hanime1 HTML + Iwara JSON API
+                         # + hanime.tv POST search API.
+                         "hanime1.me", "api.iwara.tv", "parseIwara",
+                         "animeSites", "parseHanimeTv",
+                         "search.htv-services.com",
+                         "clint-anime-search-state-v1",
+                         "clint-anime-search-cache-v1"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           with zipfile.ZipFile(apk) as archive:
@@ -167,6 +172,11 @@ jobs:
               # stack under the result list again.
               if "assets/clint-ext/home/play.html" not in archive.namelist():
                   raise SystemExit("Play page must be its own page (play.html)")
+              if "assets/clint-ext/home/anime.html" not in archive.namelist():
+                  raise SystemExit("Anime page must be its own page (anime.html), not mixed into AV home")
+              index_html = archive.read("assets/clint-ext/home/index.html").decode()
+              if 'href="https://hanime1.me/"' in index_html or 'href="https://www.iwara.tv/"' in index_html:
+                  raise SystemExit("里番 site links must live on anime.html, not AV home")
               movie_html = archive.read("assets/clint-ext/home/movie.html").decode()
               if "movie-detail" in movie_html:
                   raise SystemExit("movie.html must not stack detail/player under results; use play.html")

@@ -29,7 +29,8 @@
   // 30 minutes so stale results never greet a fresh session.
   const SEARCH_STATE_KEYS = {
     av: "clint-home-search-state-v1",
-    movie: "clint-movie-search-state-v1"
+    movie: "clint-movie-search-state-v1",
+    anime: "clint-anime-search-state-v1"
   };
   const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
   // Repeat searches within 30 minutes return cached per-source results
@@ -39,7 +40,8 @@
   // by cache, and the per-source retry button always bypasses/evicts.
   const SEARCH_CACHE_KEYS = {
     av: "clint-home-search-cache-v1",
-    movie: "clint-movie-search-cache-v1"
+    movie: "clint-movie-search-cache-v1",
+    anime: "clint-anime-search-cache-v1"
   };
   const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
   const SEARCH_CACHE_MAX_ENTRIES = 60;
@@ -62,14 +64,20 @@
     { id: "supjav", name: "SUPJAV", host: "supjav.com", makeUrl: q => `https://supjav.com/?s=${encodeParam(q)}`, linkSelector: ".post a.img[href], .post h3 a[href]", cardSelector: ".post", detailPath: /^\/(?:zh\/|en\/|ja\/)?[0-9]+\.html$/i, emptySelector: ".no-results" },
     { id: "javrate", name: "JavRate", host: "javrate.com", makeUrl: q => `https://www.javrate.com/search/a%E7%89%87/${encodePath(q.toLowerCase())}/?tab=movie`, linkSelector: ".mgn-item a.movie-card-link[href]", cardSelector: ".mgn-item", detailPath: /^\/movie\/detail\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/i, emptySelector: ".search-page .search-stats-detail" },
     { id: "rou_video", name: "ROU · 影片", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
-    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
-    // 里番 sources (2026-12-19 user request). Hanime1 search is
-    // server-rendered: GET /search?query=, cards div[class^=horizontal-card]
-    // linking /watch?v=<code> (same structure Han1meViewer parses).
+    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" }
+  ];
+
+  // Anime page (2026-12-20 user request): 里番 sources live on their
+  // own page (anime.html), not mixed into AV. Hanime1 search is
+  // server-rendered: GET /search?query=, cards div[class^=horizontal-card]
+  // linking /watch?v=<code> (same structure Han1meViewer parses).
+  // Iwara is a SPA; use its JSON API (api.iwara.tv/search?type=video).
+  // hanime.tv (English site) search is a POST JSON API at
+  // search.htv-services.com; hits come back as a JSON string.
+  const animeSites = [
     { id: "hanime1", name: "Hanime1", host: "hanime1.me", makeUrl: q => `https://hanime1.me/search?query=${encodeParam(q)}`, linkSelector: ".content-padding-new a[href*='/watch'], .home-rows-videos-wrapper a[href*='/watch']", cardSelector: "div[class^='horizontal-card']", detailPath: /^\/watch\/?$/, emptySelector: ".no-results, .no-result" },
-    // Iwara is a SPA; use its JSON API (api.iwara.tv/search?type=video),
-    // results carry id/slug/title/file.id for the thumbnail.
-    { id: "iwara", name: "Iwara", host: "iwara.tv", makeUrl: q => `https://www.iwara.tv/search?query=${encodeParam(q)}&type=videos`, apiUrl: q => `https://api.iwara.tv/search?type=video&query=${encodeParam(q)}&page=0&limit=20&rating=all`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .card", detailPath: /^\/video\/[A-Za-z0-9]+(?:\/[^/]+)?\/?$/, emptySelector: ".no-results, .no-result" }
+    { id: "iwara", name: "Iwara", host: "iwara.tv", makeUrl: q => `https://www.iwara.tv/search?query=${encodeParam(q)}&type=videos`, apiUrl: q => `https://api.iwara.tv/search?type=video&query=${encodeParam(q)}&page=0&limit=20&rating=all`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .card", detailPath: /^\/video\/[A-Za-z0-9]+(?:\/[^/]+)?\/?$/, emptySelector: ".no-results, .no-result" },
+    { id: "hanime_tv", name: "Hanime.tv", host: "hanime.tv", extraHosts: ["search.htv-services.com"], makeUrl: q => `https://hanime.tv/search?query=${encodeParam(q)}`, apiUrl: () => "https://search.htv-services.com/", linkSelector: "a[href*='/videos/hentai/']", cardSelector: ".card, .video-item", detailPath: /^\/videos\/hentai\/[A-Za-z0-9-]+\/?$/, emptySelector: ".no-results, .no-result" }
   ];
 
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
@@ -117,9 +125,17 @@
   }
 
   const movieSites = loadMovieSources();
-  let mode = document.body.dataset.mode === "movie" ? "movie" : "av";
+  let mode = ["movie", "anime"].includes(document.body.dataset.mode)
+    ? document.body.dataset.mode : "av";
   function activeSites() {
-    return mode === "movie" ? movieSites : sites;
+    if (mode === "movie") return movieSites;
+    if (mode === "anime") return animeSites;
+    return sites;
+  }
+  function modeHeading() {
+    if (mode === "movie") return "电影搜索";
+    if (mode === "anime") return "动漫搜索";
+    return "综合搜索";
   }
   function searchStateKey() {
     return SEARCH_STATE_KEYS[mode];
@@ -326,7 +342,7 @@
       selectedCheckboxes().forEach(checkbox => {
         checkbox.checked = selected.some(site => site.id === checkbox.dataset.sourceId);
       });
-      searchHeading.textContent = `${mode === "movie" ? "电影搜索" : "综合搜索"}：${state.query}`;
+      searchHeading.textContent = `${modeHeading()}：${state.query}`;
       resultsPanel.hidden = false;
       selected.forEach(site => {
         const card = makeCard(site);
@@ -427,6 +443,7 @@
       return host === "rou.video" || host.endsWith(".rou.video") ||
         /^(?:www\.)?rouv[a-z][0-9]+\.xyz$/.test(host) || host === root || host.endsWith(`.${root}`);
     }
+    if (Array.isArray(site.extraHosts) && site.extraHosts.includes(host)) return true;
     return host === root || host.endsWith(`.${root}`);
   }
 
@@ -900,6 +917,44 @@
     return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
   }
 
+  function parseHanimeTv(payload, query, site) {
+    let hits = payload?.hits;
+    if (typeof hits === "string") {
+      try { hits = JSON.parse(hits); } catch (_) { hits = null; }
+    }
+    if (!Array.isArray(hits)) {
+      return { status: "PARSE_ERROR", items: [], message: "Hanime.tv 搜索接口没有返回可识别的视频数据。" };
+    }
+    if (hits.length === 0) {
+      return { status: "EMPTY", items: [], message: "Hanime.tv 当前搜索没有匹配结果。" };
+    }
+    const found = new Map();
+    hits.forEach(video => {
+      if (!video || typeof video !== "object") return;
+      const slug = String(video.slug || "").trim();
+      if (!/^[A-Za-z0-9-]+$/.test(slug)) return;
+      const title = String(video.name || "").trim();
+      if (!title) return;
+      const url = new URL(`/videos/hentai/${slug}`, "https://hanime.tv");
+      if (!allowsUrl(url.href, site) || !site.detailPath.test(url.pathname)) return;
+      let imageUrl = "";
+      for (const candidate of [video.cover_url, video.poster_url]) {
+        if (typeof candidate !== "string" || !/^https:\/\//i.test(candidate)) continue;
+        imageUrl = candidate;
+        break;
+      }
+      const meta = [video.brand,
+        Number.isFinite(video.views) ? `${video.views} 次观看` : ""]
+        .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code: null, imageUrl, meta });
+    });
+    if (found.size === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "Hanime.tv 返回视频数据，但没有可用的标题或安全链接。" };
+    }
+    const items = Array.from(found.values());
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
+  }
+
   function cloudflareChallengeResult(site, query, httpStatus = 0) {
     const openUrl = site.makeUrl(query);
     return {
@@ -1068,7 +1123,17 @@
     }
     let response = null;
     try {
-      response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
+      response = site.id === "hanime_tv"
+        ? await fetch(requestUrl, {
+            method: "POST", signal, cache: "no-store", credentials: "omit",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              search_text: normalizedQuery, tags: [], tags_mode: "AND",
+              brands: [], blacklist: [], order_by: "created_at_unix",
+              ordering: "desc", page: 0
+            })
+          })
+        : await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
       throwIfAborted(signal);
       const finalUrl = response.url || requestUrl;
       if (!allowsUrl(finalUrl, site)) {
@@ -1094,7 +1159,7 @@
         return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
       }
       const contentType = response.headers.get("content-type") || "";
-      if (site.id === "pigav" || site.id === "iwara") {
+      if (site.id === "pigav" || site.id === "iwara" || site.id === "hanime_tv") {
         if (!contentType.toLowerCase().includes("json")) {
           await cancelResponseBody(response);
           return { status: "PARSE_ERROR", items: [], message: `${site.name} 搜索接口未返回 JSON 视频数据。` };
@@ -1108,7 +1173,9 @@
           return { status: "PARSE_ERROR", items: [], message: `${site.name} 搜索接口返回了无效 JSON。` };
         }
         throwIfAborted(signal);
-        return site.id === "iwara" ? parseIwara(payload, query, site) : parsePigAv(payload, query, site);
+        if (site.id === "iwara") return parseIwara(payload, query, site);
+        if (site.id === "hanime_tv") return parseHanimeTv(payload, query, site);
+        return parsePigAv(payload, query, site);
       }
       if (contentType && !contentType.toLowerCase().includes("html")) {
         await cancelResponseBody(response);
@@ -1312,7 +1379,7 @@
     searchDeadline = Date.now() + SEARCH_BUDGET_MS;
     const thisGeneration = generation;
     sourceResults.replaceChildren();
-    searchHeading.textContent = `${mode === "movie" ? "电影搜索" : "综合搜索"}：${query}`;
+    searchHeading.textContent = `${modeHeading()}：${query}`;
     resultsPanel.hidden = false;
     selected.forEach(site => {
       const card = makeCard(site);
@@ -1354,7 +1421,7 @@
     return sourceControls.querySelectorAll("input[type=checkbox]");
   }
 
-  // AV and movie are separate pages (index.html / movie.html) with
+  // AV, movie and anime are separate pages (index/movie/anime.html) with
   // their own search box, sources and results; tabs just navigate.
   input.addEventListener("keydown", event => {
     if (event.key !== "Enter") return;
