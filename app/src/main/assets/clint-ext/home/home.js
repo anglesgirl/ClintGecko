@@ -86,12 +86,15 @@
     { id: "hanime_tv", name: "Hanime.tv", host: "hanime.tv", extraHosts: ["search.htv-services.com"], makeUrl: q => `https://hanime.tv/search?query=${encodeParam(q)}`, apiUrl: () => "https://search.htv-services.com/", linkSelector: "a[href*='/videos/hentai/']", cardSelector: ".card, .video-item", detailPath: /^\/videos\/hentai\/[A-Za-z0-9-]+\/?$/, emptySelector: ".no-results, .no-result" },
     // Regular anime sources from Kazumi/animeko-source list
     // (2026-12-20 user reference), selectors from online.json.
-    // LIBVIO + dilidili resolve to Cloudflare; AGE is a long-lived
-    // anime site. Sandbox could not fetch their search pages, so
-    // device verification pending.
-    { id: "libvio", name: "LIBVIO", host: "libvio.site", makeUrl: q => `https://www.libvio.site/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
-    { id: "dilidili", name: "嘀哩嘀哩", host: "dilidili.online", makeUrl: q => `https://dilidili.online/search?q=${encodeParam(q)}`, linkSelector: ".card-body > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/(?!search(?:\?|$))[^?#]+$/, emptySelector: ".no-results, .no-result" },
-    { id: "agedm", name: "AGE动漫", host: "agedm.org", makeUrl: q => `https://www.agedm.org/search?query=${encodeParam(q)}&page=1`, linkSelector: ".card-title > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/(?!search(?:\?|$))[^?#]+$/, emptySelector: ".no-results, .no-result" }
+    // Domain rotation (2026-12-20 device verdict: libvio.site moved,
+    // dilidili.online + agedm.org dead): LIBVIO official suspension
+    // page lists www.libvio.to as new address (sandbox 403 WAF,
+    // device verify); dilidili.io search verified in sandbox
+    // (.anime_list dl, detail /anime/<slug>/); agedm.io search
+    // verified in sandbox (.card-title > a, detail /detail/<id>).
+    { id: "libvio", name: "LIBVIO", host: "libvio.to", makeUrl: q => `https://www.libvio.to/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    { id: "dilidili", name: "嘀哩嘀哩", host: "dilidili.io", makeUrl: q => `https://dilidili.io/search?q=${encodeParam(q)}`, linkSelector: ".anime_list dl dd h3 > a[href]", cardSelector: ".anime_list dl", detailPath: /^\/anime\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    { id: "agedm", name: "AGE动漫", host: "agedm.io", makeUrl: q => `https://www.agedm.io/search?query=${encodeParam(q)}&page=1`, linkSelector: ".card-title > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/detail\/[^?#]+$/, emptySelector: ".no-results, .no-result" }
   ];
 
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
