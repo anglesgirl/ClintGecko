@@ -67,14 +67,14 @@ h2 { margin: 0; font-size: 15px; }
 .source-result-state.empty { color: #aaa; }
 .source-result-state.network_error, .source-result-state.timeout, .source-result-state.parse_error { color: #ffb4ab; }
 .source-result-list { display: grid; gap: 5px; }
-.source-result-link { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 9px; min-width: 0; padding: 8px; align-items: center; border-radius: 8px; background: #25202b; color: #eee; text-decoration: none; overflow-wrap: anywhere; }
+.source-result-link { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 11px; min-width: 0; padding: 8px; align-items: center; border-radius: 8px; background: #25202b; color: #eee; text-decoration: none; overflow-wrap: anywhere; }
 .source-result-link.no-image { grid-template-columns: minmax(0, 1fr); }
-.source-result-image { display: block; width: 76px; height: 54px; border-radius: 6px; background: #17141b; object-fit: cover; }
+.source-result-image { display: block; width: 128px; height: 90px; border-radius: 6px; background: #17141b; object-fit: cover; }
 .source-open-link { width: fit-content; margin: 3px 4px; color: #d9b8ff; font-size: 10px; line-height: 1.4; text-decoration: underline; }
 .source-result-content { min-width: 0; }
 .source-result-link:focus-visible { outline: 2px solid #d9b8ff; outline-offset: 1px; }
 .source-open-link:focus-visible { outline: 2px solid #d9b8ff; outline-offset: 2px; }
-.source-result-title { display: block; font-size: 12px; line-height: 1.4; }
+.source-result-title { display: block; font-size: 13px; line-height: 1.4; }
 .source-result-code { display: block; margin-top: 4px; color: #c9b0e6; font-size: 10px; }
 .source-result-more { margin: 2px 4px; color: #aaa; font-size: 10px; }
 footer { margin: 18px 2px 0; color: #929098; font-size: 11px; line-height: 1.5; }
