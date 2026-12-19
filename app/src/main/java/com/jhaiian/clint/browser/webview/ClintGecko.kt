@@ -565,78 +565,130 @@ object ClintGecko {
         // selection back. Only runs while seed state is "pending" (set on
         // fresh install); existing installs are marked "done" untouched, so
         // user-changed lists are never overwritten.
-        fun seedAndRestart(extension: WebExtension, seedAttempt: Int) {
-            if (generation != adBlockerGeneration) return
-            stepStatus("seeding default filter lists (uBlock filters group off, seed attempt ${seedAttempt + 1})")
-            // Disable FIRST, seed while stopped, then enable
-            // (2026-12-20 fresh-reinstall bug: uBlock filters group
-            // stayed checked, 7mm unplayable). Seeding while uBlock
-            // runs loses: disable() shutdown lets uBlock save its
-            // in-memory selection (its own defaults, group on) back
-            // over the seeded storage, so the restart reloads the
-            // group. Stopped, nothing overwrites the seed.
-            tlog("seed: disable() before seeding")
+        // Restart uBlock (disable+enable) and ALWAYS end enabled: any
+        // failure after disable() must still attempt enable(), otherwise
+        // the extension stays user-disabled forever (2026-12-20 test21:
+        // disable-first seeding errored while stopped and never
+        // re-enabled). onDone receives the extension object to report.
+        fun restartUblock(extension: WebExtension, label: String, onDone: (WebExtension) -> Unit) {
+            tlog("$label restart: disable()")
             controller.disable(extension, WebExtensionController.EnableSource.USER).accept(
                 { disabled -> runCatching {
                     if (generation != adBlockerGeneration) return@accept
                     val stopped = disabled ?: extension
-                    tlog("seed RPC write call (uBlock stopped)")
-                    seedUblockRpc(write = true) { res -> runCatching {
-                        tlog("seed RPC write reply: error=${res?.optString("error")} after=${res?.optJSONArray("after")}")
-                        if (generation != adBlockerGeneration) return@seedUblockRpc
-                        val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
-                        val after = res?.optJSONArray("after")?.let { array ->
-                            (0 until array.length()).map { array.optString(it) }
-                        }
-                        if (res == null || error != null || after != PinnedUblockConfig.DEFAULT_FILTER_LISTS) {
-                            fail(
-                                "Filter-list seeding failed (error=${error ?: "no reply"}, " +
-                                    "selected=$after); uBlock runs with its own defaults, " +
-                                    "seeding retries next launch"
-                            )
-                            return@seedUblockRpc
-                        }
-                        tlog("seed: enable() after seeding")
-                        controller.enable(
-                            stopped,
-                            WebExtensionController.EnableSource.USER
-                        ).accept(
-                            { enabled -> runCatching {
-                                if (generation != adBlockerGeneration) return@accept
-                                val restarted = enabled ?: stopped
-                                tlog("seed restart: enable callback, seed RPC verify call")
-                                seedUblockRpc(write = false) { verify -> runCatching {
-                                    tlog("seed RPC verify reply: after=${verify?.optJSONArray("after")}")
-                                    if (generation != adBlockerGeneration) return@seedUblockRpc
-                                    val current = verify?.optJSONArray("after")?.let { array ->
-                                        (0 until array.length()).map { array.optString(it) }
-                                    }
-                                    when {
-                                        current == PinnedUblockConfig.DEFAULT_FILTER_LISTS -> {
-                                            setUblockSeedState("done")
-                                            setUblockChnMergeDone()
-                                            finishOk(
-                                                restarted,
-                                                "uBlock Origin ${restarted.metaData.version} registered; " +
-                                                    "default filter lists seeded " +
-                                                    "(${PinnedUblockConfig.DEFAULT_FILTER_LISTS.joinToString(", ")}; " +
-                                                    "uBlock filters group off)"
-                                            )
-                                        }
-                                        seedAttempt < 2 -> seedAndRestart(restarted, seedAttempt + 1)
-                                        else -> fail(
-                                            "Seeded filter-list selection did not stick " +
-                                                "(selected=$current); retries next launch"
+                    tlog("$label restart: enable()")
+                    controller.enable(stopped, WebExtensionController.EnableSource.USER).accept(
+                        { enabled -> runCatching {
+                            if (generation != adBlockerGeneration) return@accept
+                            tlog("$label restart: enable callback enabled=${enabled?.metaData?.enabled}")
+                            onDone(enabled ?: stopped)
+                        }.onFailure { e -> fail("$label restart enable callback crashed", e) } },
+                        { e -> fail("Could not re-enable uBlock after $label", e) }
+                    )
+                }.onFailure { e -> fail("$label restart disable callback crashed", e) } },
+                { e ->
+                    // Disable itself failed: uBlock is still running, which
+                    // is a safe state; proceed so seeding still completes
+                    // on next app launch via cachedManagedStorage.
+                    tlog("$label restart: disable failed (${describeError(e)}), continuing enabled")
+                    if (generation == adBlockerGeneration) onDone(extension)
+                }
+            )
+        }
+
+        fun seedAndRestart(extension: WebExtension, seedAttempt: Int, waited: Int = 0) {
+            if (generation != adBlockerGeneration) return
+            stepStatus("seeding default filter lists (uBlock filters group off, seed attempt ${seedAttempt + 1})")
+            // Seed WHILE RUNNING, but only after uBlock's first-launch
+            // default selection has materialized in storage
+            // (2026-12-20 root cause, uBlock 1.75 js/storage.js
+            // loadSelectedFilterLists): on first launch storage has no
+            // selectedFilterLists, so uBlock asynchronously auto-selects
+            // its defaults (uBlock filters group ON) and saves them.
+            // Seeding before that save lands loses the race -- the
+            // pending default save overwrites the seed, and an immediate
+            // read-back still shows the seed, so verification passed
+            // while the group stayed checked. Disable-first (test21)
+            // was worse: WebExtensionPolicy.getByID returns null for a
+            // disabled extension, so the seed RPC errored while stopped
+            // and the error path never re-enabled uBlock.
+            // Fix: poll until the default selection exists, then write
+            // the seed plus cachedManagedStorage adminSettings (parent.js;
+            // uBlock's restoreAdminSettings re-applies it on the restart
+            // below, then self-wipes the cache), restart, and verify
+            // after a delay so a late overwrite is caught and retried.
+            seedUblockRpc(write = false) { probe -> runCatching {
+                if (generation != adBlockerGeneration) return@seedUblockRpc
+                val current = probe?.optJSONArray("after")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }
+                }
+                tlog("seed probe: selected=$current waited=${waited}s")
+                if (current == null && waited < 30) {
+                    main.postDelayed({ seedAndRestart(extension, seedAttempt, waited + 1) }, 1000L)
+                    return@seedUblockRpc
+                }
+                if (current == PinnedUblockConfig.DEFAULT_FILTER_LISTS) {
+                    setUblockSeedState("done")
+                    setUblockChnMergeDone()
+                    finishOk(
+                        extension,
+                        "uBlock Origin ${extension.metaData.version} registered; " +
+                            "default filter lists already seeded (uBlock filters group off)"
+                    )
+                    return@seedUblockRpc
+                }
+                tlog("seed RPC write call (uBlock running, defaults materialized=$current)")
+                seedUblockRpc(write = true) { res -> runCatching {
+                    tlog("seed RPC write reply: error=${res?.optString("error")} after=${res?.optJSONArray("after")}")
+                    if (generation != adBlockerGeneration) return@seedUblockRpc
+                    val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
+                    val after = res?.optJSONArray("after")?.let { array ->
+                        (0 until array.length()).map { array.optString(it) }
+                    }
+                    if (res == null || error != null || after != PinnedUblockConfig.DEFAULT_FILTER_LISTS) {
+                        fail(
+                            "Filter-list seeding failed (error=${error ?: "no reply"}, " +
+                                "selected=$after); uBlock keeps running with its own " +
+                                "defaults, seeding retries next launch"
+                        )
+                        return@seedUblockRpc
+                    }
+                    restartUblock(extension, "seed") { restarted ->
+                        // Delayed verify: give the restarted uBlock time to
+                        // run restoreAdminSettings/loadSelectedFilterLists
+                        // (and any late first-launch save a chance to land)
+                        // before judging whether the seed stuck.
+                        main.postDelayed({
+                            if (generation != adBlockerGeneration) return@postDelayed
+                            seedUblockRpc(write = false) { verify -> runCatching {
+                                tlog("seed RPC verify reply: after=${verify?.optJSONArray("after")}")
+                                if (generation != adBlockerGeneration) return@seedUblockRpc
+                                val now = verify?.optJSONArray("after")?.let { array ->
+                                    (0 until array.length()).map { array.optString(it) }
+                                }
+                                when {
+                                    now == PinnedUblockConfig.DEFAULT_FILTER_LISTS -> {
+                                        setUblockSeedState("done")
+                                        setUblockChnMergeDone()
+                                        finishOk(
+                                            restarted,
+                                            "uBlock Origin ${restarted.metaData.version} registered; " +
+                                                "default filter lists seeded " +
+                                                "(${PinnedUblockConfig.DEFAULT_FILTER_LISTS.joinToString(", ")}; " +
+                                                "uBlock filters group off)"
                                         )
                                     }
-                                }.onFailure { e -> fail("seed verify callback crashed", e) } }
-                            }.onFailure { e -> fail("seed restart enable callback crashed", e) } },
-                            { e -> fail("Could not re-enable uBlock after filter-list seeding", e) }
-                        )
-                    }.onFailure { e -> fail("seed callback crashed", e) } }
-                }.onFailure { e -> fail("seed disable callback crashed", e) } },
-                { e -> fail("Could not stop uBlock before filter-list seeding", e) }
-            )
+                                    seedAttempt < 2 -> seedAndRestart(restarted, seedAttempt + 1)
+                                    else -> fail(
+                                        "Seeded filter-list selection did not stick " +
+                                            "(selected=$now); uBlock left enabled, retries next launch"
+                                    )
+                                }
+                            }.onFailure { e -> fail("seed verify callback crashed", e) } }
+                        }, 3000L)
+                    }
+                }.onFailure { e -> fail("seed callback crashed", e) } }
+            }.onFailure { e -> fail("seed probe callback crashed", e) } }
         }
 
         // One-time append-only CHN-0 addition for installs seeded before
@@ -644,55 +696,43 @@ object ClintGecko {
         // 2026-12-17: without it many Chinese-site ads survive). Merge
         // only appends; the user's other list choices are untouched.
         // Failure is logged and retried next launch, never blocks READY.
+        // Same order as seeding: write while running (disable-first broke
+        // the RPC and left uBlock disabled, test21), restart after.
         fun mergeChnAndRestart(extension: WebExtension) {
             stepStatus("adding AdGuard Chinese (CHN-0) to filter lists (one-time)")
-            // Same disable-first order as seeding: merging while uBlock
-            // runs risks its shutdown save overwriting the merged list.
-            tlog("CHN-0 merge: disable() before merging")
-            controller.disable(extension, WebExtensionController.EnableSource.USER).accept(
-                { disabled -> runCatching {
-                    if (generation != adBlockerGeneration) return@accept
-                    val stopped = disabled ?: extension
-                    tlog("CHN-0 merge RPC write call (uBlock stopped)")
-                    seedUblockRpc(
-                        write = true,
-                        merge = true,
-                        lists = listOf(PinnedUblockConfig.CHN_LIST_ID)
-                    ) { res -> runCatching {
-                        tlog("CHN-0 merge RPC reply: error=${res?.optString("error")} after=${res?.optJSONArray("after")}")
-                        if (generation != adBlockerGeneration) return@seedUblockRpc
-                        val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
-                        val after = res?.optJSONArray("after")?.let { array ->
-                            (0 until array.length()).map { array.optString(it) }
-                        }
-                        val merged = res != null && error == null &&
-                            after != null && PinnedUblockConfig.CHN_LIST_ID in after
-                        if (merged) setUblockChnMergeDone()
-                        else tlog("CHN-0 merge failed (error=${error ?: "no reply"}); retries next launch")
-                        controller.enable(
-                            stopped,
-                            WebExtensionController.EnableSource.USER
-                        ).accept(
-                            { enabled -> runCatching {
-                                if (generation != adBlockerGeneration) return@accept
-                                val restarted = enabled ?: stopped
-                                tlog("CHN-0 merge restart done")
-                                finishOk(
-                                    restarted,
-                                    if (merged) {
-                                        "uBlock Origin ${restarted.metaData.version} registered; " +
-                                            "AdGuard Chinese (CHN-0) added to filter lists"
-                                    } else {
-                                        "uBlock Origin ${restarted.metaData.version} registered and listed"
-                                    }
-                                )
-                            }.onFailure { e -> fail("CHN-0 merge enable callback crashed", e) } },
-                            { e -> fail("Could not re-enable uBlock after CHN-0 merge", e) }
-                        )
-                    }.onFailure { e -> fail("CHN-0 merge callback crashed", e) } }
-                }.onFailure { e -> fail("CHN-0 merge disable callback crashed", e) } },
-                { e -> fail("Could not stop uBlock before CHN-0 merge", e) }
-            )
+            tlog("CHN-0 merge RPC write call (uBlock running)")
+            seedUblockRpc(
+                write = true,
+                merge = true,
+                lists = listOf(PinnedUblockConfig.CHN_LIST_ID)
+            ) { res -> runCatching {
+                tlog("CHN-0 merge RPC reply: error=${res?.optString("error")} after=${res?.optJSONArray("after")}")
+                if (generation != adBlockerGeneration) return@seedUblockRpc
+                val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
+                val after = res?.optJSONArray("after")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }
+                }
+                val merged = res != null && error == null &&
+                    after != null && PinnedUblockConfig.CHN_LIST_ID in after
+                if (!merged) {
+                    // Nothing written (or write failed): uBlock is still
+                    // enabled with the user's lists; retry next launch.
+                    tlog("CHN-0 merge failed (error=${error ?: "no reply"}); retries next launch")
+                    finishOk(
+                        extension,
+                        "uBlock Origin ${extension.metaData.version} registered and listed"
+                    )
+                    return@seedUblockRpc
+                }
+                restartUblock(extension, "CHN-0 merge") { restarted ->
+                    setUblockChnMergeDone()
+                    finishOk(
+                        restarted,
+                        "uBlock Origin ${restarted.metaData.version} registered; " +
+                            "AdGuard Chinese (CHN-0) added to filter lists"
+                    )
+                }
+            }.onFailure { e -> fail("CHN-0 merge callback crashed", e) } }
         }
 
         fun maybeSeedFilterLists(extension: WebExtension) {

@@ -46,10 +46,34 @@ this.clintAddons = class extends ExtensionAPI {
                 ? before.selectedFilterLists
                 : null;
             if (write) {
+              if (merge && !beforeLists) {
+                // uBlock's first-launch default selection has not
+                // materialized yet; merging now would produce a
+                // selection of only the merged lists. Caller retries.
+                return { error: "selection-not-ready", before: null, after: null };
+              }
               const next = merge
-                ? [...new Set([...(beforeLists || []), ...lists])]
+                ? [...new Set([...beforeLists, ...lists])]
                 : lists;
-              await conn.set({ selectedFilterLists: next });
+              // Also plant cachedManagedStorage adminSettings
+              // (2026-12-20): the official XPI has no managed_schema,
+              // so real storage.managed/adminSettings is unavailable,
+              // but uBlock's vAPI.adminStorage falls back to a local
+              // "cachedManagedStorage" copy and restoreAdminSettings()
+              // re-applies adminSettings.selectedFilterLists into
+              // storage.local at every startup, before
+              // loadSelectedFilterLists reads it. That makes the seed
+              // win even if uBlock's pending first-launch default save
+              // overwrites selectedFilterLists after our write. The
+              // cache self-wipes on that same startup
+              // (cacheManagedStorage refreshes from the empty managed
+              // store), so later user changes are never overwritten.
+              await conn.set({
+                selectedFilterLists: next,
+                cachedManagedStorage: {
+                  adminSettings: { selectedFilterLists: next }
+                }
+              });
             }
             const after = await conn.get();
             const afterLists =
