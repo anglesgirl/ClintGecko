@@ -772,6 +772,9 @@
         const url = new URL(candidate.trim(), baseUrl);
         if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) continue;
         url.hash = "";
+        if (url.hostname.toLowerCase() === "vdownload.hembed.com") {
+          url.hostname = "1497203185.rsc.cdn77.org";
+        }
         return url.href;
       } catch (_) {}
     }
@@ -1136,9 +1139,22 @@
         : await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
       throwIfAborted(signal);
       const finalUrl = response.url || requestUrl;
+      let effectiveSite = site;
       if (!allowsUrl(finalUrl, site)) {
-        await cancelResponseBody(response);
-        return { status: "NETWORK_ERROR", items: [], message: "来源跳转到其他域名，未显示结果。" };
+        let finalHost = "";
+        try {
+          const parsedFinal = new URL(finalUrl);
+          if (parsedFinal.protocol === "https:" && !parsedFinal.username && !parsedFinal.password) {
+            finalHost = parsedFinal.hostname.toLowerCase();
+          }
+        } catch (_) {}
+        if (!finalHost || site.apiUrl) {
+          await cancelResponseBody(response);
+          return { status: "NETWORK_ERROR", items: [], message: "来源跳转到其他域名，未显示结果。" };
+        }
+        // Whole-site mirror jump: adopt final domain as base/Referer
+        // origin for result links; never pin the old domain.
+        effectiveSite = { ...site, host: finalHost };
       }
       if (response.status === 403) {
         // Read the original body with a cap. Cloning the response left
@@ -1200,7 +1216,7 @@
       // and scrolling stay alive, and do not parse work already cancelled.
       await new Promise(resolve => setTimeout(resolve, 0));
       throwIfAborted(signal);
-      return parsePage(html, finalUrl, query, site);
+      return parsePage(html, finalUrl, query, effectiveSite);
     } catch (error) {
       await cancelResponseBody(response);
       throw error;
