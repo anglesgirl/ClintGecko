@@ -154,7 +154,10 @@ jobs:
                          # retry evicts.
                          "SEARCH_CACHE_TTL_MS = 30 * 60 * 1000",
                          "cachedResult", "storeCachedResult",
-                         "evictCachedResult"):
+                         "evictCachedResult",
+                         # 里番 sources (2026-12-19): Hanime1 HTML search
+                         # + Iwara JSON API search.
+                         "hanime1.me", "api.iwara.tv", "parseIwara"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           with zipfile.ZipFile(apk) as archive:

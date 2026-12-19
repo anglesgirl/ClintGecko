@@ -62,7 +62,14 @@
     { id: "supjav", name: "SUPJAV", host: "supjav.com", makeUrl: q => `https://supjav.com/?s=${encodeParam(q)}`, linkSelector: ".post a.img[href], .post h3 a[href]", cardSelector: ".post", detailPath: /^\/(?:zh\/|en\/|ja\/)?[0-9]+\.html$/i, emptySelector: ".no-results" },
     { id: "javrate", name: "JavRate", host: "javrate.com", makeUrl: q => `https://www.javrate.com/search/a%E7%89%87/${encodePath(q.toLowerCase())}/?tab=movie`, linkSelector: ".mgn-item a.movie-card-link[href]", cardSelector: ".mgn-item", detailPath: /^\/movie\/detail\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.html$/i, emptySelector: ".search-page .search-stats-detail" },
     { id: "rou_video", name: "ROU · 影片", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}`, linkSelector: "main a.group[href^='/v/']", cardSelector: "a.group", detailPath: /^\/v\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
-    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" }
+    { id: "rou_series", name: "ROU · 影集", host: "rou.video", rou: true, makeUrl: q => `https://rou.video/search?q=${encodeParam(q)}&tab=series`, linkSelector: "main a.group[href^='/s/']", cardSelector: "a.group", detailPath: /^\/s\/[A-Za-z0-9_-]+\/?$/, emptySelector: "main h2" },
+    // 里番 sources (2026-12-19 user request). Hanime1 search is
+    // server-rendered: GET /search?query=, cards div[class^=horizontal-card]
+    // linking /watch?v=<code> (same structure Han1meViewer parses).
+    { id: "hanime1", name: "Hanime1", host: "hanime1.me", makeUrl: q => `https://hanime1.me/search?query=${encodeParam(q)}`, linkSelector: ".content-padding-new a[href*='/watch'], .home-rows-videos-wrapper a[href*='/watch']", cardSelector: "div[class^='horizontal-card']", detailPath: /^\/watch\/?$/, emptySelector: ".no-results, .no-result" },
+    // Iwara is a SPA; use its JSON API (api.iwara.tv/search?type=video),
+    // results carry id/slug/title/file.id for the thumbnail.
+    { id: "iwara", name: "Iwara", host: "iwara.tv", makeUrl: q => `https://www.iwara.tv/search?query=${encodeParam(q)}&type=videos`, apiUrl: q => `https://api.iwara.tv/search?type=video&query=${encodeParam(q)}&page=0&limit=20&rating=all`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .card", detailPath: /^\/video\/[A-Za-z0-9]+(?:\/[^/]+)?\/?$/, emptySelector: ".no-results, .no-result" }
   ];
 
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
@@ -854,6 +861,45 @@
     return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
   }
 
+  function parseIwara(payload, query, site) {
+    if (!payload || !Array.isArray(payload.results)) {
+      return { status: "PARSE_ERROR", items: [], message: "Iwara 搜索接口没有返回可识别的视频数据。" };
+    }
+    if (payload.results.length === 0) {
+      return { status: "EMPTY", items: [], message: "Iwara 当前搜索没有匹配结果。" };
+    }
+    const queryCode = normalizeCode(query);
+    const found = new Map();
+    payload.results.forEach(video => {
+      if (!video || typeof video !== "object") return;
+      const id = String(video.id || "");
+      if (!/^[A-Za-z0-9]{8,32}$/.test(id)) return;
+      const title = String(video.title || "").trim();
+      if (!title) return;
+      const slug = String(video.slug || "").trim();
+      const url = new URL(`/video/${id}${slug ? `/${encodeURIComponent(slug)}` : ""}`, "https://www.iwara.tv");
+      if (!allowsUrl(url.href, site) || !site.detailPath.test(url.pathname)) return;
+      const code = extractCode(title);
+      if (queryCode && (!code || compactCode(code) !== compactCode(queryCode))) return;
+      let imageUrl = "";
+      const fileId = String(video.file?.id || video.thumbnail?.id || "");
+      if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(fileId)) {
+        imageUrl = `https://i.iwara.tv/image/thumbnail/${fileId}/thumbnail-00.jpg`;
+      }
+      const meta = [video.user?.name || video.user?.username,
+        Number.isFinite(video.numViews) ? `${video.numViews} 次观看` : ""]
+        .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code, imageUrl, meta });
+    });
+    if (found.size === 0) {
+      return queryCode
+        ? { status: "EMPTY", items: [], message: "页面有结果，但没有符合的精确番号。" }
+        : { status: "PARSE_ERROR", items: [], message: "Iwara 返回视频数据，但没有可用的标题或安全链接。" };
+    }
+    const items = Array.from(found.values());
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
+  }
+
   function cloudflareChallengeResult(site, query, httpStatus = 0) {
     const openUrl = site.makeUrl(query);
     return {
@@ -1048,21 +1094,21 @@
         return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
       }
       const contentType = response.headers.get("content-type") || "";
-      if (site.id === "pigav") {
+      if (site.id === "pigav" || site.id === "iwara") {
         if (!contentType.toLowerCase().includes("json")) {
           await cancelResponseBody(response);
-          return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口未返回 JSON 视频数据。" };
+          return { status: "PARSE_ERROR", items: [], message: `${site.name} 搜索接口未返回 JSON 视频数据。` };
         }
         const body = await readResponseText(response, MAX_HTML_BYTES);
         if (body.tooLarge) {
-          return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索数据超过安全解析上限。" };
+          return { status: "PARSE_ERROR", items: [], message: `${site.name} 搜索数据超过安全解析上限。` };
         }
         let payload;
         try { payload = JSON.parse(body.text); } catch (_) {
-          return { status: "PARSE_ERROR", items: [], message: "PigAV 搜索接口返回了无效 JSON。" };
+          return { status: "PARSE_ERROR", items: [], message: `${site.name} 搜索接口返回了无效 JSON。` };
         }
         throwIfAborted(signal);
-        return parsePigAv(payload, query, site);
+        return site.id === "iwara" ? parseIwara(payload, query, site) : parsePigAv(payload, query, site);
       }
       if (contentType && !contentType.toLowerCase().includes("html")) {
         await cancelResponseBody(response);
