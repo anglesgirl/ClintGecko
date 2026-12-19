@@ -103,6 +103,13 @@
     { id: "ry", name: "如意", kind: "vod", host: "ryzy1.tv", api: "https://ryzy1.tv/api.php/provide/vod/" },
     { id: "hongniu", name: "红牛", kind: "vod", host: "hongniuzy2.com", api: "https://hongniuzy2.com/api.php/provide/vod/" },
     { id: "uku", name: "U酷", kind: "vod", host: "api.ukuapi88.com", api: "https://api.ukuapi88.com/api.php/provide/vod/" },
+    // Added 2026-12-20 (only 3 movie sources worked on device):
+    // CF-backed collection APIs verified returning m3u8 groups
+    // (dbm3u8/hhm3u8/gsm3u8/hym3u8) from sandbox.
+    { id: "bdzy", name: "百度", kind: "vod", host: "api.apibdzy.com", api: "https://api.apibdzy.com/api.php/provide/vod/" },
+    { id: "hhzy", name: "豪华", kind: "vod", host: "hhzyapi.com", api: "https://hhzyapi.com/api.php/provide/vod/" },
+    { id: "guangsu", name: "光速", kind: "vod", host: "api.guangsuapi.com", api: "https://api.guangsuapi.com/api.php/provide/vod/" },
+    { id: "huya", name: "虎牙", kind: "vod", host: "www.huyaapi.com", api: "https://www.huyaapi.com/api.php/provide/vod/" },
     { id: "huaren", name: "华人直播", kind: "huaren", host: "huaren.live", api: "https://huaren.live/index.php/ajax/suggest" }
   ];
 

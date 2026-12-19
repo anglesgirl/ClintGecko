@@ -164,7 +164,8 @@ jobs:
                          "clint-anime-search-state-v1",
                          "clint-anime-search-cache-v1",
                          "1497203185.rsc.cdn77.org", "effectiveSite",
-                         "javchu.com"):
+                         "javchu.com", "api.apibdzy.com", "hhzyapi.com",
+                         "api.guangsuapi.com", "www.huyaapi.com"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           with zipfile.ZipFile(apk) as archive:
