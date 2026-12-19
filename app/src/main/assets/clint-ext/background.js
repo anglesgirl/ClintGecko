@@ -211,6 +211,14 @@
   }
 
   function decide(d) {
+    // javchu media CDN node rewrite (Han1meViewer Parser.fixAvCdnHost,
+    // 2026-12-20): video URLs on t\d+.cdn2020.com (e.g. t37) hit dead
+    // nodes; t33.cdn2020.com is the working node. Redirect every such
+    // request (media segments included) before anything else.
+    var cdn2020 = /^(https?:\/\/)t\d+\.cdn2020\.com(?=[\/:]|$)/i.exec(d.url || "");
+    if (cdn2020 && !/^https?:\/\/t33\.cdn2020\.com(?=[\/:]|$)/i.test(d.url)) {
+      return { redirectUrl: d.url.replace(cdn2020[0], cdn2020[1] + "t33.cdn2020.com") };
+    }
     var homeGuard = guardHomeFetch(d);
     if (homeGuard.cancel) return homeGuard;
     // The local homepage does not depend on Clint's injected page-script bundle.

@@ -70,6 +70,8 @@
     // rendered /search?query=, horizontal-card -> /watch?v=<code>.
     // Detail page serves current video addresses; old cached video
     // URLs no longer play, so always open the live detail page.
+    // Media host rewrite t\d+.cdn2020.com -> t33.cdn2020.com lives in
+    // clint-ext/background.js decide() (fixAvCdnHost rule).
     { id: "javchu", name: "JavChu", host: "javchu.com", makeUrl: q => `https://javchu.com/search?query=${encodeParam(q)}`, linkSelector: ".content-padding-new a[href*='/watch'], .home-rows-videos-wrapper a[href*='/watch']", cardSelector: "div[class^='horizontal-card']", detailPath: /^\/watch\/?$/, emptySelector: ".no-results, .no-result" }
   ];
 

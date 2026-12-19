@@ -166,7 +166,8 @@ jobs:
                          "1497203185.rsc.cdn77.org", "effectiveSite",
                          "javchu.com", "api.apibdzy.com", "hhzyapi.com",
                          "api.guangsuapi.com", "www.huyaapi.com",
-                         "libvio.to", "dilidili.io", "agedm.io"):
+                         "libvio.to", "dilidili.io", "agedm.io",
+                         "t33.cdn2020.com"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")
           with zipfile.ZipFile(apk) as archive:
