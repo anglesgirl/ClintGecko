@@ -163,6 +163,9 @@ jobs:
                          "javchu.com", "api.apibdzy.com", "hhzyapi.com",
                          "api.guangsuapi.com", "www.huyaapi.com",
                          "libvio.to", "dilidili.io", "agedm.io",
+                         "akianime.cc", "milimili.nl", "dmmiku.com",
+                         "vdm5.com", "mifun.org", "girigirilove.com",
+                         "parseGirigiri",
                          "t33.cdn2020.com"):
               if needle not in home_js:
                   raise SystemExit(f"Unified-search bound missing from home.js: {needle}")

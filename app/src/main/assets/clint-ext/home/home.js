@@ -96,7 +96,18 @@
     // verified in sandbox (.card-title > a, detail /detail/<id>).
     { id: "libvio", name: "LIBVIO", host: "libvio.to", makeUrl: q => `https://www.libvio.to/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
     { id: "dilidili", name: "嘀哩嘀哩", host: "dilidili.io", makeUrl: q => `https://dilidili.io/search?q=${encodeParam(q)}`, linkSelector: ".anime_list dl dd h3 > a[href]", cardSelector: ".anime_list dl", detailPath: /^\/anime\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
-    { id: "agedm", name: "AGE动漫", host: "agedm.io", makeUrl: q => `https://www.agedm.io/search?query=${encodeParam(q)}&page=1`, linkSelector: ".card-title > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/detail\/[^?#]+$/, emptySelector: ".no-results, .no-result" }
+    { id: "agedm", name: "AGE动漫", host: "agedm.io", makeUrl: q => `https://www.agedm.io/search?query=${encodeParam(q)}&page=1`, linkSelector: ".card-title > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/detail\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    // 2026-12-20 expansion: probed all 63 animeko-source entries in
+    // sandbox; these five are behind Cloudflare and returned search
+    // hits. Selectors from online.json, detail paths sandbox-checked.
+    { id: "akianime", name: "秋之动漫", host: "akianime.cc", makeUrl: q => `https://www.akianime.cc/bgmsearch/-------------.html?wd=${encodeParam(q)}`, linkSelector: ".detail-info.rel.flex-auto.lightSpeedIn > a[href]", cardSelector: ".detail-info, li, .card", detailPath: /^\/bgmdetail\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    { id: "milimili", name: "米粒动漫", host: "milimili.nl", makeUrl: q => `https://milimili.nl/search?q=${encodeParam(q)}`, linkSelector: "#search_list > ul > li > h6 > a[href]", cardSelector: "#search_list li, li", detailPath: /^\/anime\/\d+\.html$/, emptySelector: ".no-results, .no-result" },
+    { id: "dmmiku", name: "异世界动漫", host: "dmmiku.com", makeUrl: q => `https://www.dmmiku.com/index.php/vod/search.html?wd=${encodeParam(q)}&submit=`, linkSelector: "ul.vodlist > li > div.searchlist_img > a[href]", cardSelector: "ul.vodlist > li, li", detailPath: /^\/index\.php\/vod\/detail\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    { id: "wedm", name: "wedm", host: "vdm5.com", makeUrl: q => `https://www.vdm5.com/search_-------------.html?wd=${encodeParam(q)}`, linkSelector: "div.detail > h3 > a[href]", cardSelector: "div.detail, li, .card", detailPath: /^\/vodetail_[^?#]+\.html$/, emptySelector: ".no-results, .no-result" },
+    { id: "mifun", name: "MiFun", host: "mifun.org", makeUrl: q => `https://ios.mifun.org/vodsearch/?wd=${encodeParam(q)}`, linkSelector: ".hl-item-content > .hl-item-title > a[href]", cardSelector: ".hl-item, li, .card", detailPath: /^\/(?!vodsearch\/|vodtype\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    // girigirilove is a SPA; search via its JSON API on the m3u8
+    // subdomain (Vod/get_list?vod_name=), detail /detail/<vod_id>.
+    { id: "girigiri", name: "GiriGiri爱", host: "girigirilove.com", extraHosts: ["m3u8.girigirilove.com"], makeUrl: q => `https://ani.girigirilove.com/search?q=${encodeParam(q)}`, apiUrl: q => `https://m3u8.girigirilove.com/api.php/Vod/get_list?offset=0&limit=24&vod_name=${encodeParam(q)}`, linkSelector: "a[href*='/detail/']", cardSelector: ".card", detailPath: /^\/detail\/\d+$/, emptySelector: ".no-results, .no-result" }
   ];
 
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
@@ -984,6 +995,36 @@
     return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
   }
 
+  function parseGirigiri(payload, query, site) {
+    const rows = payload?.info?.rows;
+    if (!Array.isArray(rows)) {
+      return { status: "PARSE_ERROR", items: [], message: "GiriGiri爱 搜索接口没有返回可识别的视频数据。" };
+    }
+    if (rows.length === 0) {
+      return { status: "EMPTY", items: [], message: "GiriGiri爱 当前搜索没有匹配结果。" };
+    }
+    const found = new Map();
+    rows.forEach(video => {
+      if (!video || typeof video !== "object") return;
+      const id = String(video.vod_id || "");
+      if (!/^\d+$/.test(id)) return;
+      const title = String(video.vod_name || "").trim();
+      if (!title) return;
+      const url = new URL(`/detail/${id}`, "https://ani.girigirilove.com");
+      if (!allowsUrl(url.href, site) || !site.detailPath.test(url.pathname)) return;
+      const imageUrl = /^https:\/\//i.test(video.vod_pic || "") ? video.vod_pic : "";
+      const meta = [video.vod_year, video.vod_remarks,
+        video.vod_score ? `评分 ${video.vod_score}` : ""]
+        .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code: null, imageUrl, meta });
+    });
+    if (found.size === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "GiriGiri爱 返回视频数据，但没有可用的标题或安全链接。" };
+    }
+    const items = Array.from(found.values());
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
+  }
+
   function cloudflareChallengeResult(site, query, httpStatus = 0) {
     const openUrl = site.makeUrl(query);
     return {
@@ -1201,7 +1242,7 @@
         return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
       }
       const contentType = response.headers.get("content-type") || "";
-      if (site.id === "pigav" || site.id === "iwara" || site.id === "hanime_tv") {
+      if (site.id === "pigav" || site.id === "iwara" || site.id === "hanime_tv" || site.id === "girigiri") {
         if (!contentType.toLowerCase().includes("json")) {
           await cancelResponseBody(response);
           return { status: "PARSE_ERROR", items: [], message: `${site.name} 搜索接口未返回 JSON 视频数据。` };
@@ -1217,6 +1258,7 @@
         throwIfAborted(signal);
         if (site.id === "iwara") return parseIwara(payload, query, site);
         if (site.id === "hanime_tv") return parseHanimeTv(payload, query, site);
+        if (site.id === "girigiri") return parseGirigiri(payload, query, site);
         return parsePigAv(payload, query, site);
       }
       if (contentType && !contentType.toLowerCase().includes("html")) {
