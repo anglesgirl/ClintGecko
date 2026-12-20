@@ -4,6 +4,12 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.4
+
+- Privacy policy now discloses that the default Secure DNS provider is operated by the developer and can be changed or turned off in Settings.
+
+---
+
 # v1.1.3
 
 - Privacy policy, terms, changelog, attribution and supporters documents now load from our own mirror.

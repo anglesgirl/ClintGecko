@@ -1,6 +1,6 @@
 # Privacy Policy for Clint Gecko
 
-*Last updated: December 12, 2026*
+*Last updated: December 20, 2026*
 
 ## Overview
 
@@ -29,7 +29,7 @@ Because GeckoView handles page rendering, JavaScript execution, and much of the 
 
 ## Data We Do Not Collect
 
-Clint Gecko does not collect or share your browsing activity, search history, or page content, and includes no advertising SDKs. This build includes Firebase Analytics and Firebase Crashlytics (Google) for anonymous usage statistics and crash reports, as described in the Third-Party Services section below. The developer has no access to your browsing activity or search history.
+Clint Gecko does not collect or share your browsing activity, search history, or page content, and includes no advertising SDKs. This build includes Firebase Analytics and Firebase Crashlytics (Google) for anonymous usage statistics and crash reports, as described in the Third-Party Services section below. Apart from the DNS lookups sent to the default Secure DNS provider described in the Secure DNS section below (which you can change or turn off in Settings), the developer has no access to your browsing activity or search history.
 
 ---
 
@@ -108,10 +108,12 @@ You can choose one of three modes in Settings:
 
 **DNS provider.** You can choose Cloudflare, Google, Quad9, or a custom provider. With a custom provider, you enter the address of a DNS-over-HTTPS endpoint yourself.
 
+**Default provider.** On a fresh install, Secure DNS is on in Increased protection mode and the provider is pre-filled with a DNS-over-HTTPS endpoint operated by the developer of this build (running on Cloudflare Gateway infrastructure), so that lookups work out of the box in networks where public resolvers are unreliable. This means the domain names of the sites you visit, together with your IP address, are sent to that developer-operated endpoint, and the developer can see those lookups in the gateway's logs. The endpoint address is shown in Settings under Privacy and Security, where you can switch to Cloudflare, Google, or Quad9, enter your own custom endpoint, or turn Secure DNS off entirely at any time.
+
 **What this means for your privacy:**
 - When Secure DNS is on, the domain names of the sites you visit are sent to the DNS provider you selected, along with your IP address, the same as any request over the internet. Clint Gecko includes no accounts or personal identifiers in these requests.
 - DoH hides your lookups from your network and internet provider, but not from the DNS provider you pick. Choose a provider you trust.
-- If you configure a custom provider, Clint Gecko has no way to know what that service does with your lookups. Review its privacy policy before using it.
+- If you configure a custom provider yourself, Clint Gecko has no way to know what that service does with your lookups. Review its privacy policy before using it. The pre-filled default provider is operated by the developer, as described above.
 - Secure DNS applies to lookups made by the Gecko engine. Other requests made by the app itself, such as update checks and Website Blocker list downloads, may use your device's regular DNS resolver.
 - Your choices are stored locally on your device.
 
