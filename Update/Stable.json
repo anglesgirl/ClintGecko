@@ -1,8 +1,8 @@
 {
-  "version": "1.1.5",
-  "changelog": "# Clint Gecko v1.1.5\n\n- 修复动漫搜索 Iwara、Hanime.tv、LIBVIO 三个来源失败。",
+  "version": "1.1.6",
+  "changelog": "# Clint Gecko v1.1.6\n\n- 网站拦截名单改走镜像下载，国内可正常开启各类拦截。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.5/ClintGecko-v1.1.5-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.6/ClintGecko-v1.1.6-arm64-v8a.apk"
   },
-  "versionCode": 17
+  "versionCode": 18
 }

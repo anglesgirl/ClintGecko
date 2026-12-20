@@ -28,12 +28,12 @@
   "websiteBlocker": {
     "enabled": false,
     "categories": [
-      { "id": "gambling", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling-onlydomains.txt", "enabled": false },
-      { "id": "malware", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt", "enabled": false },
-      { "id": "piracy", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt", "enabled": false },
-      { "id": "porn", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt", "enabled": false },
-      { "id": "scam", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt", "enabled": false },
-      { "id": "social", "downloadUrl": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt", "enabled": false }
+      { "id": "gambling", "downloadUrl": "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/gambling-onlydomains.txt", "enabled": false },
+      { "id": "malware", "downloadUrl": "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/tif-onlydomains.txt", "enabled": false },
+      { "id": "piracy", "downloadUrl": "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/anti.piracy-onlydomains.txt", "enabled": false },
+      { "id": "porn", "downloadUrl": "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/nsfw-onlydomains.txt", "enabled": false },
+      { "id": "scam", "downloadUrl": "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/fake-onlydomains.txt", "enabled": false },
+      { "id": "social", "downloadUrl": "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/social-onlydomains.txt", "enabled": false }
     ],
     "additionalWebsites": [],
     "compiledRules": null

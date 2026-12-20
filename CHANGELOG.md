@@ -4,6 +4,18 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.6
+
+- Website Blocker category lists now download via the developer's mirror; existing installs are migrated automatically.
+
+---
+
+# v1.1.5
+
+- Fixed Iwara, Hanime.tv and LIBVIO anime search sources.
+
+---
+
 # v1.1.4
 
 - Privacy policy now discloses that the default Secure DNS provider is operated by the developer and can be changed or turned off in Settings.

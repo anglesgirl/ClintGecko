@@ -201,7 +201,7 @@ internal object ProjectDefaultConfig {
             val id = category.getString("id")
             val url = category.getString("downloadUrl")
             require(!category.getBoolean("enabled")) { "Project default blocker categories must remain disabled" }
-            require(url.startsWith("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/")) {
+            require(url.startsWith("https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard/")) {
                 "Unexpected project website-blocker source"
             }
             categories.add(WebsiteBlockerCategory(id = id, downloadUrl = url))

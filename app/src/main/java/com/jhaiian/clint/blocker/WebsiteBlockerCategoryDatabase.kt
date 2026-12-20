@@ -63,7 +63,26 @@ class WebsiteBlockerCategoryDatabase(context: Context) :
                 result.add(cursor.toCategory())
             }
         }
-        return known.keys.map { id -> result.find { it.id == id } ?: known.getValue(id) }
+        // Migrate stored raw.githubusercontent.com list URLs to the mirror
+        // (raw is unreachable for our users); persist so downloads use it.
+        val migrated = result.map { row ->
+            if (row.downloadUrl.startsWith(LEGACY_SOURCE)) {
+                val url = WebsiteBlockerDefaults.SOURCE +
+                    row.downloadUrl.removePrefix(LEGACY_SOURCE)
+                writableDatabase.update(
+                    TABLE,
+                    ContentValues().apply {
+                        put("downloadUrl", url)
+                        putNull("etag")
+                        putNull("lastModified")
+                    },
+                    "id = ?",
+                    arrayOf(row.id)
+                )
+                row.copy(downloadUrl = url, etag = null, lastModified = null)
+            } else row
+        }
+        return known.keys.map { id -> migrated.find { it.id == id } ?: known.getValue(id) }
     }
 
     fun updateEnabled(id: String, isEnabled: Boolean) {
@@ -148,5 +167,7 @@ class WebsiteBlockerCategoryDatabase(context: Context) :
         const val DB_NAME = "website_blocker_categories.db"
         private const val DB_VERSION = 2
         private const val TABLE = "categories"
+        private const val LEGACY_SOURCE =
+            "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard"
     }
 }

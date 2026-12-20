@@ -422,7 +422,7 @@ To save battery and memory, Clint Gecko pauses pages when you switch to another 
 
 Website Blocker lets you block entire categories of sites (gambling, malware, piracy, pornography, scams, and social media) at the domain level.
 
-- **Downloading category lists requires network access.** When you enable a category, Clint Gecko downloads that category's host list directly from the HaGeZi DNS Blocklists on GitHub (`raw.githubusercontent.com`). This means your device's IP address is visible to GitHub for that request, the same as visiting any website. No personal data, browsing history, or identifiers from Clint Gecko are sent along with it.
+- **Downloading category lists requires network access.** When you enable a category, Clint Gecko downloads that category's host list from the HaGeZi DNS Blocklists via the developer's mirror (`gh.anglesya.win`). This means your device's IP address is visible to the mirror for that request, the same as visiting any website. No personal data, browsing history, or identifiers from Clint Gecko are sent along with it.
 - **Everything else happens locally.** Once downloaded, host lists are compiled into a local blocking engine entirely on your device. Checking whether a site should be blocked never involves a network request or a third-party server.
 - **Custom websites you add yourself** are stored locally on your device and are never uploaded anywhere.
 - **Older lists are removed when the sources change.** When an update moves a category to a new source, Clint Gecko turns the old categories off, deletes the old downloaded lists and the blocking data compiled from them, and shows you a one-time message about it. Nothing is downloaded again until you turn a category on and apply it.
@@ -436,7 +436,7 @@ Website Blocker works at the domain level. It is not a full ad and tracker filte
 
 The GitHub build of Clint Gecko can check for new versions. By default it checks each time the app starts, and you can turn that off or skip the check on mobile data in Settings.
 
-- **What's requested.** The app downloads a small file from `raw.githubusercontent.com` that lists the latest stable or beta version. Your IP address is visible to GitHub for that request, the same as visiting any website. No personal data, browsing history, or identifiers from Clint Gecko are sent along with it.
+- **What's requested.** The app downloads a small file from the developer's mirror (`gh.anglesya.win`) that lists the latest stable or beta version. Your IP address is visible to the mirror for that request, the same as visiting any website. No personal data, browsing history, or identifiers from Clint Gecko are sent along with it.
 - **Updates are your choice.** If a new version is found, you decide whether to download it. Before an update can be installed, Clint Gecko checks on your device that the downloaded file is a valid APK and discards it if it isn't. Installing it uses Android's own installer.
 - **The FOSS build has no update checker** and makes no update requests.
 

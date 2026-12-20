@@ -22,7 +22,7 @@ object WebsiteBlockerCategoryIds {
 }
 
 object WebsiteBlockerDefaults {
-    private const val SOURCE = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard"
+    const val SOURCE = "https://gh.anglesya.win/hagezi/dns-blocklists/raw/main/wildcard"
 
     val CATEGORIES = listOf(
         WebsiteBlockerCategory(

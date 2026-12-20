@@ -1,9 +1,8 @@
 name: Build & Release
 
+# Disabled: upstream release flow; our releases use release-apk.yml.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
