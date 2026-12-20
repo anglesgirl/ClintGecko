@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Clint Gecko Home Test</string>
+    <string name="app_name">Clint Gecko</string>
     <string name="clint_downloader_label">Clint Downloader</string>
     <string name="back">Kembali</string>
     <string name="forward">Maju</string>
