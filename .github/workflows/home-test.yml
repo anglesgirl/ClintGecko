@@ -154,7 +154,7 @@ jobs:
                          # Anime page (2026-12-20): 里番 sources moved
                          # off AV page; Hanime1 HTML + Iwara JSON API
                          # + hanime.tv POST search API.
-                         "hanime1.me", "api.iwara.tv", "parseIwara",
+                         "hanime1.me", "apiq.iwara.tv", "parseIwara",
                          "animeSites", "parseHanimeTv",
                          "search.htv-services.com",
                          "clint-anime-search-state-v1",

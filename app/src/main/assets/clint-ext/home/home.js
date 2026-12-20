@@ -79,12 +79,14 @@
   // own page (anime.html), not mixed into AV. Hanime1 search is
   // server-rendered: GET /search?query=, cards div[class^=horizontal-card]
   // linking /watch?v=<code> (same structure Han1meViewer parses).
-  // Iwara is a SPA; use its JSON API (api.iwara.tv/search?type=video).
+  // Iwara is a SPA; JSON API is apiq.iwara.tv/search?type=videos
+  // (api.iwara.tv + type=video returned HTTP 500 on device 2026-12-20;
+  // gallery-dl uses apiq host and plural type).
   // hanime.tv (English site) search is a POST JSON API at
   // search.htv-services.com; hits come back as a JSON string.
   const animeSites = [
     { id: "hanime1", name: "Hanime1", host: "hanime1.me", makeUrl: q => `https://hanime1.me/search?query=${encodeParam(q)}`, linkSelector: ".content-padding-new a[href*='/watch'], .home-rows-videos-wrapper a[href*='/watch']", cardSelector: "div[class^='horizontal-card']", detailPath: /^\/watch\/?$/, emptySelector: ".no-results, .no-result" },
-    { id: "iwara", name: "Iwara", host: "iwara.tv", makeUrl: q => `https://www.iwara.tv/search?query=${encodeParam(q)}&type=videos`, apiUrl: q => `https://api.iwara.tv/search?type=video&query=${encodeParam(q)}&page=0&limit=20&rating=all`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .card", detailPath: /^\/video\/[A-Za-z0-9]+(?:\/[^/]+)?\/?$/, emptySelector: ".no-results, .no-result" },
+    { id: "iwara", name: "Iwara", host: "iwara.tv", makeUrl: q => `https://www.iwara.tv/search?query=${encodeParam(q)}&type=videos`, apiUrl: q => `https://apiq.iwara.tv/search?type=videos&query=${encodeParam(q)}&page=0`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .card", detailPath: /^\/video\/[A-Za-z0-9]+(?:\/[^/]+)?\/?$/, emptySelector: ".no-results, .no-result" },
     { id: "hanime_tv", name: "Hanime.tv", host: "hanime.tv", extraHosts: ["search.htv-services.com"], makeUrl: q => `https://hanime.tv/search?query=${encodeParam(q)}`, apiUrl: () => "https://search.htv-services.com/", linkSelector: "a[href*='/videos/hentai/']", cardSelector: ".card, .video-item", detailPath: /^\/videos\/hentai\/[A-Za-z0-9-]+\/?$/, emptySelector: ".no-results, .no-result" },
     // Regular anime sources from Kazumi/animeko-source list
     // (2026-12-20 user reference), selectors from online.json.
@@ -1196,7 +1198,7 @@
       response = site.id === "hanime_tv"
         ? await fetch(requestUrl, {
             method: "POST", signal, cache: "no-store", credentials: "omit",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "text/plain;charset=UTF-8" }, // simple request: no CORS preflight (NetworkError 2026-12-20)
             body: JSON.stringify({
               search_text: normalizedQuery, tags: [], tags_mode: "AND",
               brands: [], blacklist: [], order_by: "created_at_unix",
