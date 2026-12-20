@@ -5,6 +5,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Firebase Analytics + Crashlytics: enabled only when app/google-services.json
+// (package com.anglesgirl.clintgecko) is present, so builds without it still work.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
@@ -155,6 +162,12 @@ kotlin {
 }
 
 dependencies {
+    if (file("google-services.json").exists()) {
+        implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+        implementation("com.google.firebase:firebase-analytics")
+        implementation("com.google.firebase:firebase-crashlytics")
+        implementation("com.google.firebase:firebase-crashlytics-ndk")
+    }
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.sharetarget:sharetarget:1.2.0")
