@@ -756,11 +756,13 @@ object ClintGecko {
                     (0 until array.length()).map { array.optString(it) }
                 }
                 val groupOn = current?.filter { it in PinnedUblockConfig.FILTERS_GROUP_KEYS }.orEmpty()
-                tlog("filters guard: selected=$current groupOn=$groupOn clean=$cleanReads restarts=$restarts")
+                val strictOff = probe?.optString("switches")
+                    ?.contains("no-strict-blocking: * true") == true
+                tlog("filters guard: selected=$current groupOn=$groupOn strictOff=$strictOff clean=$cleanReads restarts=$restarts")
                 when {
                     current == null && waited < 30 ->
                         main.postDelayed({ enforceFiltersGroupOff(extension, restarts, 0, waited + 1) }, 1000L)
-                    groupOn.isEmpty() && current != null && cleanReads >= 2 -> {
+                    groupOn.isEmpty() && strictOff && current != null && cleanReads >= 2 -> {
                         setUblockStripDone()
                         if (ublockSeedState() == "pending") setUblockSeedState("done")
                         setUblockChnMergeDone()
@@ -770,7 +772,7 @@ object ClintGecko {
                                 "uBlock filters group verified OFF (selected=$current)"
                         )
                     }
-                    groupOn.isEmpty() && current != null ->
+                    groupOn.isEmpty() && strictOff && current != null ->
                         main.postDelayed({ enforceFiltersGroupOff(extension, restarts, cleanReads + 1, waited) }, 5000L)
                     restarts >= 4 -> fail(
                         "uBlock filters group keeps reappearing (selected=$current); " +

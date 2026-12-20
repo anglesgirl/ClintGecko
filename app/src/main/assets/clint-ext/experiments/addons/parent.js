@@ -70,14 +70,31 @@ this.clintAddons = class extends ExtensionAPI {
               // cache self-wipes on that same startup
               // (cacheManagedStorage refreshes from the empty managed
               // store), so later user changes are never overwritten.
-              await conn.set({ selectedFilterLists: next });
+              // Strict-blocking warning page off by default (user
+              // 2026-12-20): global hostname switch, preserved alongside
+              // any existing switches.
+              const switches = typeof before.hostnameSwitchesString === "string"
+                ? before.hostnameSwitchesString : "";
+              const lines = switches.split("\n").filter(l => l.trim() !== "");
+              if (!lines.some(l => l.trim() === "no-strict-blocking: * true")) {
+                lines.push("no-strict-blocking: * true");
+              }
+              await conn.set({
+                selectedFilterLists: next,
+                hostnameSwitchesString: lines.join("\n")
+              });
             }
             const after = await conn.get();
             const afterLists =
               after && Array.isArray(after.selectedFilterLists)
                 ? after.selectedFilterLists
                 : null;
-            return { before: beforeLists, after: afterLists };
+            return {
+              before: beforeLists,
+              after: afterLists,
+              switches: after && typeof after.hostnameSwitchesString === "string"
+                ? after.hostnameSwitchesString : ""
+            };
           } catch (e) {
             return { error: String((e && e.message) || e) };
           }
