@@ -662,8 +662,11 @@
     var addHomeHeaders = !!(homeFetchState && (homeFetchState.cookie || homeFetchState.userAgent));
     // LIBVIO WAF 403s extension-origin search fetches (device 2026-12-20);
     // present a same-site Referer like in-site navigation does.
-    var libvio = /^https:\/\/(?:www\.)?libvio\.to\//i.test(d.url || "");
-    if (!dnt && !save && !addHomeHeaders && !libvio) return {};
+    var libvio = /^https:\/\/(?:www\.)?libvio\.(?:to|io|my|pw)\//i.test(d.url || "");
+    // Hanime.tv search API rejects extension-origin POSTs
+    // (NetworkError on device 2026-12-20); present site Origin/Referer.
+    var hanimeSearch = /^https:\/\/search\.htv-services\.com\//i.test(d.url || "");
+    if (!dnt && !save && !addHomeHeaders && !libvio && !hanimeSearch) return {};
     var headers = d.requestHeaders || [];
     var changed = false;
     if (homeFetchState && homeFetchState.userAgent) {
@@ -675,6 +678,11 @@
       changed = true;
     }
     if (libvio) { setHeader(headers, "Referer", "https://www.libvio.to/"); changed = true; }
+    if (hanimeSearch) {
+      setHeader(headers, "Origin", "https://hanime.tv");
+      setHeader(headers, "Referer", "https://hanime.tv/");
+      changed = true;
+    }
     if (dnt && !hasHeader(headers, "DNT")) { headers.push({ name: "DNT", value: "1" }); changed = true; }
     if (save && !hasHeader(headers, "Save-Data")) { headers.push({ name: "Save-Data", value: "on" }); changed = true; }
     return changed ? { requestHeaders: headers } : {};

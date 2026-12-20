@@ -96,7 +96,7 @@
     // device verify); dilidili.io search verified in sandbox
     // (.anime_list dl, detail /anime/<slug>/); agedm.io search
     // verified in sandbox (.card-title > a, detail /detail/<id>).
-    { id: "libvio", name: "LIBVIO", host: "libvio.to", makeUrl: q => `https://www.libvio.to/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    { id: "libvio", name: "LIBVIO", host: "libvio.to", fallbackHosts: ["www.libvio.io", "www.libvio.my", "www.libvio.pw"], makeUrl: q => `https://www.libvio.to/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
     { id: "dilidili", name: "嘀哩嘀哩", host: "dilidili.io", makeUrl: q => `https://dilidili.io/search?q=${encodeParam(q)}`, linkSelector: ".anime_list dl dd h3 > a[href]", cardSelector: ".anime_list dl", detailPath: /^\/anime\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
     { id: "agedm", name: "AGE动漫", host: "agedm.io", makeUrl: q => `https://www.agedm.io/search?query=${encodeParam(q)}&page=1`, linkSelector: ".card-title > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/detail\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
     // 2026-12-20 expansion: probed all 63 animeko-source entries in
@@ -136,7 +136,18 @@
     { id: "hhzy", name: "豪华", kind: "vod", host: "hhzyapi.com", api: "https://hhzyapi.com/api.php/provide/vod/" },
     { id: "guangsu", name: "光速", kind: "vod", host: "api.guangsuapi.com", api: "https://api.guangsuapi.com/api.php/provide/vod/" },
     { id: "huya", name: "虎牙", kind: "vod", host: "www.huyaapi.com", api: "https://www.huyaapi.com/api.php/provide/vod/" },
-    { id: "huaren", name: "华人直播", kind: "huaren", host: "huaren.live", api: "https://huaren.live/index.php/ajax/suggest" }
+    { id: "huaren", name: "华人直播", kind: "huaren", host: "huaren.live", api: "https://huaren.live/index.php/ajax/suggest" },
+    // Added 2026-12-20 (movie sources still too few on device):
+    // huashijie.tv （华视界） has no provide/vod API (closed), search
+    // goes through its site JSON API /api.php/search/index (same
+    // template family as girigiri); detail opens the site page.
+    // 金鹰/墨斗/最大 are well-known collection APIs sandbox-verified
+    // returning filtered results with m3u8 groups (jinyingm3u8 /
+    // modum3u8 / zuidam3u8). 优质 yzzy skipped: wd does not filter.
+    { id: "huashijie", name: "华视界", kind: "huashijie", host: "huashijie.tv", api: "https://huashijie.tv/api.php/search/index" },
+    { id: "jyzy", name: "金鹰", kind: "vod", host: "jyzyapi.com", api: "https://jyzyapi.com/provide/vod/at/json/" },
+    { id: "mdzy", name: "墨斗", kind: "vod", host: "www.mdzyapi.com", api: "https://www.mdzyapi.com/api.php/provide/vod/" },
+    { id: "zuida", name: "最大", kind: "vod", host: "zuidazy.me", api: "https://zuidazy.me/api.php/provide/vod/" }
   ];
 
   function loadMovieSources() {
@@ -152,7 +163,7 @@
             .map(entry => ({
               id: entry.id,
               name: entry.name.slice(0, 32),
-              kind: entry.kind === "huaren" ? "huaren" : "vod",
+              kind: ["huaren", "huashijie"].includes(entry.kind) ? entry.kind : "vod",
               host: new URL(entry.api).hostname.toLowerCase(),
               api: entry.api
             }));
@@ -792,23 +803,44 @@
     return element.querySelector(selector)?.textContent?.trim() || "";
   }
 
-  function imageUrlOf(card, anchor, baseUrl) {
-    const image = anchor.querySelector("img") || card.querySelector("img");
-    if (!image) return "";
-    const srcset = image.getAttribute("data-srcset") || image.getAttribute("srcset") || "";
-    const srcsetCandidate = srcset.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean).pop() || "";
-    const candidates = [
-      image.getAttribute("data-src"),
-      image.getAttribute("data-lazy-src"),
-      image.getAttribute("data-original"),
-      image.getAttribute("data-original-src"),
-      srcsetCandidate,
-      image.getAttribute("src")
-    ];
+  function imageUrlOf(card, anchor, baseUrl, site) {
+    // Covers are often NOT inside the title card: MacCMS themes put
+    // the thumb in a sibling (a.lazyload[data-original], .video_cover
+    // img, .detail-pic img[data-src], background-image style), so
+    // climb ancestors while they still hold only this result's link.
+    const scopes = [anchor, card];
+    let scope = card;
+    for (let depth = 0; depth < 5 && scope?.parentElement; depth++) {
+      scope = scope.parentElement;
+      if (site && scope.querySelectorAll(site.linkSelector).length > 1) break;
+      scopes.push(scope);
+      if (scope.tagName === "LI") break;
+    }
+    const candidates = [];
+    for (const root of scopes) {
+      root.querySelectorAll?.("img").forEach(image => {
+        candidates.push(image.getAttribute("data-src"), image.getAttribute("data-lazy-src"),
+          image.getAttribute("data-original"), image.getAttribute("data-original-src"));
+        const srcset = image.getAttribute("data-srcset") || image.getAttribute("srcset") || "";
+        candidates.push(srcset.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean).pop());
+        candidates.push(image.getAttribute("src"));
+      });
+      root.querySelectorAll?.("a[data-original], [data-original]").forEach(el => {
+        candidates.push(el.getAttribute("data-original"));
+      });
+      const styled = [root, ...(root.querySelectorAll?.("[style*='background']") || [])];
+      for (const el of styled) {
+        const style = el.getAttribute?.("style") || "";
+        const match = style.match(/url\(["']?([^"')]+)["']?\)/i);
+        if (match) candidates.push(match[1]);
+      }
+      if (candidates.some(Boolean)) break;
+    }
     for (const candidate of candidates) {
-      if (!candidate) continue;
+      if (!candidate || /^data:/i.test(candidate.trim())) continue;
       try {
         const url = new URL(candidate.trim(), baseUrl);
+        if (url.protocol === "http:") url.protocol = "https:";
         if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) continue;
         url.hash = "";
         if (url.hostname.toLowerCase() === "vdownload.hembed.com") {
@@ -864,7 +896,7 @@
         : "";
       const code = extractCode(`${title} ${url.href} ${codeEvidence}`);
       if (queryCode && (!code || compactCode(code) !== compactCode(queryCode))) return;
-      const imageUrl = imageUrlOf(card, anchor, baseUrl);
+      const imageUrl = imageUrlOf(card, anchor, baseUrl, site);
       url.hash = "";
       if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code, imageUrl });
     });
@@ -1027,6 +1059,34 @@
     return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
   }
 
+  function parseHuashijie(payload, query, site) {
+    const rows = payload?.info?.vod?.list;
+    if (!Array.isArray(rows)) {
+      return { status: "PARSE_ERROR", items: [], message: "华视界搜索接口没有返回可识别的视频数据。" };
+    }
+    if (rows.length === 0) {
+      return { status: "EMPTY", items: [], message: "华视界当前搜索没有匹配结果。" };
+    }
+    const found = new Map();
+    rows.forEach(video => {
+      if (!video || typeof video !== "object") return;
+      const title = String(video.name || "").trim();
+      const link = String(video.link || "");
+      if (!title || !/^\/index\.php\/vod\/detail\/id\/\d+\.html$/.test(link)) return;
+      const url = new URL(link, "https://huashijie.tv");
+      if (!allowsUrl(url.href, site)) return;
+      const imageUrl = /^https:\/\//i.test(video.pic || "") ? video.pic : "";
+      const meta = [video.year, video.remarks, video.area]
+        .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      if (!found.has(url.href)) found.set(url.href, { title, url: url.href, code: null, imageUrl, meta });
+    });
+    if (found.size === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "华视界返回视频数据，但没有可用的标题或安全链接。" };
+    }
+    const items = Array.from(found.values());
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果。` };
+  }
+
   function cloudflareChallengeResult(site, query, httpStatus = 0) {
     const openUrl = site.makeUrl(query);
     return {
@@ -1141,7 +1201,9 @@
   async function fetchMovieSource(site, query, signal) {
     const requestUrl = site.kind === "huaren"
       ? `${site.api}?mid=1&wd=${encodeParam(query)}&limit=20`
-      : `${site.api}?ac=videolist&wd=${encodeParam(query)}`;
+      : site.kind === "huashijie"
+        ? `${site.api}?module=all&limit=24&page=1&wd=${encodeParam(query)}`
+        : `${site.api}?ac=videolist&wd=${encodeParam(query)}`;
     if (!allowsUrl(requestUrl, site)) {
       return { status: "PARSE_ERROR", items: [], message: "接口网址不在允许的来源域名。" };
     }
@@ -1176,7 +1238,8 @@
         return { status: "PARSE_ERROR", items: [], message: "接口未返回 JSON 数据（可能被验证页拦截）。" };
       }
       throwIfAborted(signal);
-      return site.kind === "huaren" ? parseHuarenSuggest(payload, site) : parseVodApi(payload, site);
+      return site.kind === "huaren" ? parseHuarenSuggest(payload, site)
+        : site.kind === "huashijie" ? parseHuashijie(payload, query, site) : parseVodApi(payload, site);
     } catch (error) {
       await cancelResponseBody(response);
       throw error;
@@ -1184,7 +1247,7 @@
   }
 
   async function fetchAndParse(site, query, signal) {
-    if (site.kind === "vod" || site.kind === "huaren") {
+    if (site.kind === "vod" || site.kind === "huaren" || site.kind === "huashijie") {
       return fetchMovieSource(site, query, signal);
     }
     const normalizedQuery = normalizeCode(query) || query.trim();
@@ -1195,17 +1258,41 @@
     }
     let response = null;
     try {
-      response = site.id === "hanime_tv"
-        ? await fetch(requestUrl, {
+      if (site.id === "hanime_tv") {
+        // Origin/Referer rewritten to hanime.tv in background.js;
+        // JSON first (what the site sends), text/plain retry avoids
+        // CORS preflight if the JSON attempt dies at network level.
+        const hanimeBody = JSON.stringify({
+          search_text: normalizedQuery, tags: [], tags_mode: "AND",
+          brands: [], blacklist: [], order_by: "created_at_unix",
+          ordering: "desc", page: 0
+        });
+        try {
+          response = await fetch(requestUrl, {
             method: "POST", signal, cache: "no-store", credentials: "omit",
-            headers: { "Content-Type": "text/plain;charset=UTF-8" }, // simple request: no CORS preflight (NetworkError 2026-12-20)
-            body: JSON.stringify({
-              search_text: normalizedQuery, tags: [], tags_mode: "AND",
-              brands: [], blacklist: [], order_by: "created_at_unix",
-              ordering: "desc", page: 0
-            })
-          })
-        : await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
+            headers: { "Content-Type": "application/json" }, body: hanimeBody
+          });
+        } catch (firstError) {
+          if (signal.aborted) throw firstError;
+          response = await fetch(requestUrl, {
+            method: "POST", signal, cache: "no-store", credentials: "omit",
+            headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: hanimeBody
+          });
+        }
+      } else {
+        response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "include" });
+        // LIBVIO geo/WAF 403s some domains (device 2026-12-20 even
+        // with same-site Referer); walk its official mirror domains.
+        if (response.status === 403 && Array.isArray(site.fallbackHosts)) {
+          for (const fallbackHost of site.fallbackHosts) {
+            await cancelResponseBody(response);
+            const altUrl = new URL(requestUrl);
+            altUrl.hostname = fallbackHost;
+            response = await fetch(altUrl.href, { signal, cache: "no-store", credentials: "include" });
+            if (response.status !== 403) break;
+          }
+        }
+      }
       throwIfAborted(signal);
       const finalUrl = response.url || requestUrl;
       let effectiveSite = site;

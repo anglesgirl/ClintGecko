@@ -4,6 +4,14 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.7
+
+- Anime search results now show cover images for MacCMS-style sources.
+- Hanime.tv search presents site Origin/Referer; LIBVIO walks its mirror domains on 403.
+- Movie page adds Huashijie, Jinying, Modou and Zuida sources.
+
+---
+
 # v1.1.6
 
 - Website Blocker category lists now download via the developer's mirror; existing installs are migrated automatically.
