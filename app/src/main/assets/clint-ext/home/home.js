@@ -84,6 +84,9 @@
   // gallery-dl uses apiq host and plural type).
   // hanime.tv (English site) search is a POST JSON API at
   // search.htv-services.com; hits come back as a JSON string.
+  // LIBVIO is a general site (movies + anime), so it appears on
+  // both the anime and movie pages (2026-12-20 user note).
+  const LIBVIO_SITE = { id: "libvio", name: "LIBVIO", host: "libvio.to", fallbackHosts: ["www.libvio.io", "www.libvio.my", "www.libvio.pw"], makeUrl: q => `https://www.libvio.to/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" };
   const animeSites = [
     { id: "hanime1", name: "Hanime1", host: "hanime1.me", makeUrl: q => `https://hanime1.me/search?query=${encodeParam(q)}`, linkSelector: ".content-padding-new a[href*='/watch'], .home-rows-videos-wrapper a[href*='/watch']", cardSelector: "div[class^='horizontal-card']", detailPath: /^\/watch\/?$/, emptySelector: ".no-results, .no-result" },
     { id: "iwara", name: "Iwara", host: "iwara.tv", makeUrl: q => `https://www.iwara.tv/search?query=${encodeParam(q)}&type=videos`, apiUrl: q => `https://apiq.iwara.tv/search?type=videos&query=${encodeParam(q)}&page=0`, linkSelector: "a[href*='/video/']", cardSelector: ".video-item, .card", detailPath: /^\/video\/[A-Za-z0-9]+(?:\/[^/]+)?\/?$/, emptySelector: ".no-results, .no-result" },
@@ -96,7 +99,7 @@
     // device verify); dilidili.io search verified in sandbox
     // (.anime_list dl, detail /anime/<slug>/); agedm.io search
     // verified in sandbox (.card-title > a, detail /detail/<id>).
-    { id: "libvio", name: "LIBVIO", host: "libvio.to", fallbackHosts: ["www.libvio.io", "www.libvio.my", "www.libvio.pw"], makeUrl: q => `https://www.libvio.to/search/-------------.html?wd=${encodeParam(q)}`, linkSelector: "div > div > h4 > a[href]", cardSelector: ".stui-vodlist__box, .module-card-item, li, .card", detailPath: /^\/(?!search\/)[^?#]+$/, emptySelector: ".no-results, .no-result" },
+    LIBVIO_SITE,
     { id: "dilidili", name: "嘀哩嘀哩", host: "dilidili.io", makeUrl: q => `https://dilidili.io/search?q=${encodeParam(q)}`, linkSelector: ".anime_list dl dd h3 > a[href]", cardSelector: ".anime_list dl", detailPath: /^\/anime\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
     { id: "agedm", name: "AGE动漫", host: "agedm.io", makeUrl: q => `https://www.agedm.io/search?query=${encodeParam(q)}&page=1`, linkSelector: ".card-title > a[href]", cardSelector: ".card, .card-body", detailPath: /^\/detail\/[^?#]+$/, emptySelector: ".no-results, .no-result" },
     // 2026-12-20 expansion: probed all 63 animeko-source entries in
@@ -193,7 +196,7 @@
     return DEFAULT_MOVIE_SOURCES;
   }
 
-  const movieSites = loadMovieSources();
+  const movieSites = loadMovieSources().concat([LIBVIO_SITE]);
   let mode = ["movie", "anime"].includes(document.body.dataset.mode)
     ? document.body.dataset.mode : "av";
   function activeSites() {

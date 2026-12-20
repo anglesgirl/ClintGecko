@@ -1,8 +1,8 @@
 {
-  "version": "1.1.8",
-  "changelog": "# Clint Gecko v1.1.8\n\n- 电影来源「最大」搜索不过滤，换成「新浪」。",
+  "version": "1.1.9",
+  "changelog": "# Clint Gecko v1.1.9\n\n- LIBVIO 播放黑屏/全屏玻璃遮罩修复：剥除播放器覆盖层。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.8/ClintGecko-v1.1.8-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.9/ClintGecko-v1.1.9-arm64-v8a.apk"
   },
-  "versionCode": 20
+  "versionCode": 21
 }

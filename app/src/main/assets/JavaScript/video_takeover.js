@@ -216,9 +216,71 @@
     return "";
   }
 
+  // LIBVIO (2026-12-20 device report): inline playback is black and
+  // fullscreen shows a glass mask over the video, while sniffing the
+  // stream plays fine. The player stacks an empty overlay (backdrop
+  // blur / translucent layer) above the <video>. Strip covering empty
+  // layers on libvio pages and never copy their blur onto the video.
+  var LIBVIO = /(^|\.)libvio\.(to|io|my|pw)$/i.test(location.hostname) ||
+    /libvio\.(to|io|my|pw)/i.test(document.referrer || "");
+
+  function stripLibvioMask() {
+    if (!LIBVIO) return;
+    var vids = document.getElementsByTagName("video");
+    for (var i = 0; i < vids.length; i++) {
+      var v = vids[i], vr = v.getBoundingClientRect();
+      if (vr.width < 160 || vr.height < 90) continue;
+      try {
+        v.style.setProperty("filter", "none", "important");
+        v.style.setProperty("opacity", "1", "important");
+        v.style.setProperty("visibility", "visible", "important");
+      } catch (e) {}
+      // Site "锐利" quality applies a sharpening CSS filter (on the
+      // video or its wrapper) that Gecko renders as black/heavy blur;
+      // "原画" (no filter) plays fine in Chrome and Gecko alike.
+      // Force original picture: strip filter/backdrop up the chain.
+      var anc = v.parentNode, ad = 0;
+      while (anc && anc.style && ad < 6) {
+        try {
+          anc.style.setProperty("filter", "none", "important");
+          anc.style.setProperty("backdrop-filter", "none", "important");
+        } catch (e) {}
+        anc = anc.parentNode;
+        ad++;
+      }
+      var root = v.parentNode, depth = 0;
+      while (root && root.querySelectorAll && depth < 4) {
+        var list = root.querySelectorAll("*");
+        for (var j = 0; j < list.length && j < 600; j++) {
+          var el = list[j];
+          if (el === v || el.contains(v) || v.contains(el)) continue;
+          if (el.getElementsByTagName("video").length) continue;
+          if (el.querySelector("button,input,select,textarea,a[href]")) continue;
+          if ((el.textContent || "").trim().length > 40) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width < vr.width * 0.8 || r.height < vr.height * 0.8) continue;
+          var cs = getComputedStyle(el);
+          var glass = (cs.backdropFilter || "").indexOf("blur(") >= 0;
+          var layered = cs.position === "absolute" || cs.position === "fixed";
+          if (!glass && !layered) continue;
+          try { el.style.setProperty("display", "none", "important"); } catch (e) {}
+        }
+        root = root.parentNode;
+        depth++;
+      }
+    }
+  }
+  if (LIBVIO) {
+    setInterval(stripLibvioMask, 1000);
+    document.addEventListener("play", stripLibvioMask, true);
+    document.addEventListener("fullscreenchange", function () {
+      setTimeout(stripLibvioMask, 300);
+    }, true);
+  }
+
   function syncBlur() {
     var v = act;
-    if (!v) return;
+    if (!v || LIBVIO) return;
     var bf = "";
     try { bf = overlayBlur(v); } catch (e) {}
     if (bf === (blur ? blur.f : "")) return;
