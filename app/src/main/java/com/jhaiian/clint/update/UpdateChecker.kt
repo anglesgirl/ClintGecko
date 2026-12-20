@@ -30,9 +30,9 @@ import java.util.zip.ZipFile
 object UpdateChecker {
 
     private const val STABLE_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/Update/Stable.json"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/Stable.json"
     private const val BETA_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/Update/Beta.json"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/Beta.json"
 
     private const val PREFS_NAME = "update_prefs"
     private const val KEY_SKIPPED_VERSION_CODE = "skipped_version_code"
@@ -70,7 +70,7 @@ object UpdateChecker {
                     onDownload = { url, versionCode -> startDownload(activity, url, versionCode, state, dismiss) },
                     onViewGithub = {
                         activity.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/jhaiian/ClintGecko/releases"))
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/anglesgirl/ClintGecko/releases"))
                         )
                         dismiss()
                     },
