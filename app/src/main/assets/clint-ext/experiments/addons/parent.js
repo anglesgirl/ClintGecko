@@ -30,7 +30,7 @@ this.clintAddons = class extends ExtensionAPI {
         // merge=true appends lists to the current selection instead of
         // replacing it (one-time CHN-0 addition for already-seeded
         // installs, 2026-12-17; user choices are never overwritten).
-        async seedFilterLists(id, lists, write, merge) {
+        async seedFilterLists(id, lists, write, merge, strip) {
           try {
             const { ExtensionStorageIDB } = ChromeUtils.importESModule(
               "resource://gre/modules/ExtensionStorageIDB.sys.mjs"
@@ -46,15 +46,17 @@ this.clintAddons = class extends ExtensionAPI {
                 ? before.selectedFilterLists
                 : null;
             if (write) {
-              if (merge && !beforeLists) {
+              if ((merge || strip) && !beforeLists) {
                 // uBlock's first-launch default selection has not
                 // materialized yet; merging now would produce a
                 // selection of only the merged lists. Caller retries.
                 return { error: "selection-not-ready", before: null, after: null };
               }
-              const next = merge
-                ? [...new Set([...beforeLists, ...lists])]
-                : lists;
+              const next = strip
+                ? beforeLists.filter(k => !lists.includes(k))
+                : merge
+                  ? [...new Set([...beforeLists, ...lists])]
+                  : lists;
               // Also plant cachedManagedStorage adminSettings
               // (2026-12-20): the official XPI has no managed_schema,
               // so real storage.managed/adminSettings is unavailable,
@@ -68,12 +70,7 @@ this.clintAddons = class extends ExtensionAPI {
               // cache self-wipes on that same startup
               // (cacheManagedStorage refreshes from the empty managed
               // store), so later user changes are never overwritten.
-              await conn.set({
-                selectedFilterLists: next,
-                cachedManagedStorage: {
-                  adminSettings: { selectedFilterLists: next }
-                }
-              });
+              await conn.set({ selectedFilterLists: next });
             }
             const after = await conn.get();
             const afterLists =

@@ -17,7 +17,9 @@
         "parameters": [
           { "name": "id", "type": "string" },
           { "name": "lists", "type": "array", "items": { "type": "string" } },
-          { "name": "write", "type": "boolean" }
+          { "name": "write", "type": "boolean" },
+          { "name": "merge", "type": "boolean", "optional": true },
+          { "name": "strip", "type": "boolean", "optional": true }
         ]
       }
     ]

@@ -126,6 +126,12 @@ object ClintGecko {
     // One-time append-only CHN-0 (AdGuard Chinese) addition for installs
     // seeded before it joined the factory defaults (2026-12-17).
     private const val PREF_UBLOCK_CHN_MERGE_DONE = "ublock_chn_merge_done"
+    // One-time strip-only enforcement (2026-12-20 final): remove the
+    // "uBlock filters" group keys and guard-read storage until stable.
+    // cachedManagedStorage adminSettings was a dead path (official XPI
+    // has no managed_schema, so vAPI.adminStorage never reads the cache)
+    // and a single delayed verify missed late in-memory write-backs.
+    private const val PREF_UBLOCK_STRIP_DONE = "ublock_filters_strip_v3_done"
     private const val SEED_RPC_TIMEOUT_MS = 20000L
 
     @Volatile var foregroundView: WeakReference<ClintWebView>? = null
@@ -735,8 +741,72 @@ object ClintGecko {
             }.onFailure { e -> fail("CHN-0 merge callback crashed", e) } }
         }
 
+        // Final enforcement (2026-12-20): guard-read selectedFilterLists
+        // every 5s; whenever a "uBlock filters" group key is present,
+        // strip it (pending installs get the full factory selection),
+        // restart uBlock (always ending enabled), and keep guarding.
+        // Done only after 3 consecutive clean reads 5s apart, so a late
+        // in-memory write-back cannot silently resurrect the group.
+        fun enforceFiltersGroupOff(extension: WebExtension, restarts: Int = 0, cleanReads: Int = 0, waited: Int = 0) {
+            if (generation != adBlockerGeneration) return
+            stepStatus("checking uBlock filters group is off (guard read ${cleanReads + 1}/3)")
+            seedUblockRpc(write = false) { probe -> runCatching {
+                if (generation != adBlockerGeneration) return@seedUblockRpc
+                val current = probe?.optJSONArray("after")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }
+                }
+                val groupOn = current?.filter { it in PinnedUblockConfig.FILTERS_GROUP_KEYS }.orEmpty()
+                tlog("filters guard: selected=$current groupOn=$groupOn clean=$cleanReads restarts=$restarts")
+                when {
+                    current == null && waited < 30 ->
+                        main.postDelayed({ enforceFiltersGroupOff(extension, restarts, 0, waited + 1) }, 1000L)
+                    groupOn.isEmpty() && current != null && cleanReads >= 2 -> {
+                        setUblockStripDone()
+                        if (ublockSeedState() == "pending") setUblockSeedState("done")
+                        setUblockChnMergeDone()
+                        finishOk(
+                            extension,
+                            "uBlock Origin ${extension.metaData.version} registered; " +
+                                "uBlock filters group verified OFF (selected=$current)"
+                        )
+                    }
+                    groupOn.isEmpty() && current != null ->
+                        main.postDelayed({ enforceFiltersGroupOff(extension, restarts, cleanReads + 1, waited) }, 5000L)
+                    restarts >= 4 -> fail(
+                        "uBlock filters group keeps reappearing (selected=$current); " +
+                            "uBlock left enabled, guard retries next launch"
+                    )
+                    else -> {
+                        val pending = ublockSeedState() == "pending"
+                        tlog("filters guard: ${if (pending) "seeding factory lists" else "stripping group $groupOn"}")
+                        seedUblockRpc(
+                            write = true,
+                            strip = !pending,
+                            lists = if (pending) PinnedUblockConfig.DEFAULT_FILTER_LISTS
+                                    else PinnedUblockConfig.FILTERS_GROUP_KEYS
+                        ) { res -> runCatching {
+                            if (generation != adBlockerGeneration) return@seedUblockRpc
+                            val error = res?.optString("error")?.takeIf { it.isNotEmpty() }
+                            tlog("filters guard write reply: error=$error after=${res?.optJSONArray("after")}")
+                            if (res == null || error != null) {
+                                main.postDelayed({ enforceFiltersGroupOff(extension, restarts + 1, 0, waited) }, 3000L)
+                            } else {
+                                restartUblock(extension, "filters guard") { restarted ->
+                                    main.postDelayed(
+                                        { enforceFiltersGroupOff(restarted, restarts + 1, 0, waited) },
+                                        5000L
+                                    )
+                                }
+                            }
+                        }.onFailure { e -> fail("filters guard write callback crashed", e) } }
+                    }
+                }
+            }.onFailure { e -> fail("filters guard probe callback crashed", e) } }
+        }
+
         fun maybeSeedFilterLists(extension: WebExtension) {
             when {
+                !ublockStripDone() -> enforceFiltersGroupOff(extension)
                 ublockSeedState() == "pending" -> seedAndRestart(extension, 0)
                 !ublockChnMergeDone() -> mergeChnAndRestart(extension)
                 else -> finishOk(
@@ -1487,12 +1557,26 @@ object ClintGecko {
         }
     }
 
+    private fun ublockStripDone(): Boolean = runCatching {
+        PreferenceManager.getDefaultSharedPreferences(appContext)
+            .getBoolean(PREF_UBLOCK_STRIP_DONE, false)
+    }.getOrDefault(false)
+
+    private fun setUblockStripDone() {
+        runCatching {
+            PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                .putBoolean(PREF_UBLOCK_STRIP_DONE, true)
+                .commit()
+        }
+    }
+
     /** Ask clint-ext (privileged experiment API) to write/read the bundled
      * uBlock's selectedFilterLists in its storage.local. Queued until the
      * background port is up, like installUnsignedAsync. */
     private fun seedUblockRpc(
         write: Boolean,
         merge: Boolean = false,
+        strip: Boolean = false,
         lists: List<String> = PinnedUblockConfig.DEFAULT_FILTER_LISTS,
         callback: (JSONObject?) -> Unit
     ) {
@@ -1503,6 +1587,7 @@ object ClintGecko {
                 .put("lists", JSONArray(lists))
                 .put("write", write)
                 .put("merge", merge)
+                .put("strip", strip)
             val id = rpc.open(SEED_RPC_TIMEOUT_MS) { reply ->
                 if (reply == null) seedQueue.remove(msg)
                 callback(reply?.optJSONObject("res"))

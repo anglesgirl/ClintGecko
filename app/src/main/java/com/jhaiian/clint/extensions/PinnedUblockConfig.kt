@@ -25,6 +25,12 @@ internal object PinnedUblockConfig {
         "CHN-0"
     )
 
+    /** The "uBlock filters" group keys that must stay OFF (7mm). */
+    val FILTERS_GROUP_KEYS = listOf(
+        "ublock-filters", "ublock-badware", "ublock-privacy",
+        "ublock-unbreak", "ublock-quick-fixes"
+    )
+
     /** One-time append-only addition for installs seeded before CHN-0
      * joined the factory defaults (2026-12-17). */
     const val CHN_LIST_ID = "CHN-0"

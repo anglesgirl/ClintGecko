@@ -126,11 +126,11 @@ jobs:
               raise SystemExit("uBlock filters group must stay off by default")
           if "seedFilterLists" not in parent_js or "seedUblock" not in background_js:
               raise SystemExit("Filter-list seeding wiring missing from clint-ext")
-          # Seed must also plant cachedManagedStorage adminSettings so
-          # uBlock's restoreAdminSettings re-applies it on restart and
-          # the first-launch default save cannot overwrite it (2026-12-20).
-          if "cachedManagedStorage" not in parent_js:
-              raise SystemExit("cachedManagedStorage admin seeding missing from clint-ext")
+          # Strip-only guard (2026-12-20 final): cachedManagedStorage was
+          # a dead path (no managed_schema in official XPI); parent.js
+          # must support strip mode removing the filters group keys.
+          if "strip" not in parent_js or "beforeLists.filter" not in parent_js:
+              raise SystemExit("strip-mode filter seeding missing from clint-ext")
           # Unified search must stay bounded: 14 simultaneous fetches plus
           # unconsumed response bodies exhausted Gecko connections after a
           # few searches (2026-12-17, search "offline", tabs fine).
