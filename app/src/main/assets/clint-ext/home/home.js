@@ -141,13 +141,14 @@
     // huashijie.tv （华视界） has no provide/vod API (closed), search
     // goes through its site JSON API /api.php/search/index (same
     // template family as girigiri); detail opens the site page.
-    // 金鹰/墨斗/最大 are well-known collection APIs sandbox-verified
+    // 金鹰/墨斗/新浪 are well-known collection APIs sandbox-verified
     // returning filtered results with m3u8 groups (jinyingm3u8 /
-    // modum3u8 / zuidam3u8). 优质 yzzy skipped: wd does not filter.
+    // modum3u8 / xlm3u8). 优质 yzzy and 最大 zuidazy skipped:
+    // wd does not filter (returns latest unrelated titles).
     { id: "huashijie", name: "华视界", kind: "huashijie", host: "huashijie.tv", api: "https://huashijie.tv/api.php/search/index" },
     { id: "jyzy", name: "金鹰", kind: "vod", host: "jyzyapi.com", api: "https://jyzyapi.com/provide/vod/at/json/" },
     { id: "mdzy", name: "墨斗", kind: "vod", host: "www.mdzyapi.com", api: "https://www.mdzyapi.com/api.php/provide/vod/" },
-    { id: "zuida", name: "最大", kind: "vod", host: "zuidazy.me", api: "https://zuidazy.me/api.php/provide/vod/" }
+    { id: "xinlang", name: "新浪", kind: "vod", host: "api.xinlangapi.com", api: "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" }
   ];
 
   function loadMovieSources() {
@@ -167,7 +168,25 @@
               host: new URL(entry.api).hostname.toLowerCase(),
               api: entry.api
             }));
-          if (valid.length > 0) return valid;
+          if (valid.length > 0) {
+            // v1.1.8: 最大 zuidazy wd does not filter; swap stored
+            // entry for 新浪 so existing installs get the fix too.
+            let migrated = false;
+            const swapped = valid.map(entry => {
+              if (entry.host === "zuidazy.me") {
+                migrated = true;
+                return { id: "xinlang", name: "新浪", kind: "vod",
+                  host: "api.xinlangapi.com",
+                  api: "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" };
+              }
+              return entry;
+            }).filter((entry, i, arr) =>
+              arr.findIndex(e => e.id === entry.id) === i);
+            if (migrated) {
+              try { localStorage.setItem(MOVIE_SOURCES_KEY, JSON.stringify(swapped)); } catch (_) {}
+            }
+            return swapped;
+          }
         }
       }
     } catch (_) {}

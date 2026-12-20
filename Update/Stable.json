@@ -1,8 +1,8 @@
 {
-  "version": "1.1.7",
-  "changelog": "# Clint Gecko v1.1.7\n\n- 动漫搜索结果补封面图；Hanime.tv 与 LIBVIO 搜索修复。\n- 电影新增华视界、金鹰、墨斗、最大四个来源。",
+  "version": "1.1.8",
+  "changelog": "# Clint Gecko v1.1.8\n\n- 电影来源「最大」搜索不过滤，换成「新浪」。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.7/ClintGecko-v1.1.7-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.8/ClintGecko-v1.1.8-arm64-v8a.apk"
   },
-  "versionCode": 19
+  "versionCode": 20
 }

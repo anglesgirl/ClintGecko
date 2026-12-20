@@ -4,6 +4,12 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.8
+
+- Movie source Zuida replaced with Xinlang: Zuida search ignored the keyword and returned latest unrelated titles. Stored source lists are migrated automatically.
+
+---
+
 # v1.1.7
 
 - Anime search results now show cover images for MacCMS-style sources.
