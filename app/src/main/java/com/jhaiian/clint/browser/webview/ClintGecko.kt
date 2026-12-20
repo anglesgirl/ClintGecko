@@ -141,7 +141,7 @@ object ClintGecko {
         val baseUrl = runCatching { meta.javaClass.getField("baseUrl").get(meta) as? String }
             .getOrNull()?.trimEnd('/') ?: return null
         if (!baseUrl.startsWith("moz-extension://") || baseUrl.contains('#') || baseUrl.contains('?')) return null
-        return "$baseUrl/home/index.html"
+        return "$baseUrl/home/movie.html"
     }
 
     fun isHomepageExtensionUrl(url: String?): Boolean {

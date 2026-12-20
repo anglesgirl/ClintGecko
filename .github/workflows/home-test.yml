@@ -1,4 +1,4 @@
-name: Clint Gecko Home Test APK
+name: ClintGecko Release APK
 on:
   push:
     branches:
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: clint-home-test-${{ github.ref }}
+  group: clintgecko-release-${{ github.ref }}
   cancel-in-progress: true
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -50,30 +50,21 @@ jobs:
       - name: Grant Execute Permission for Gradle Wrapper
         run: chmod +x gradlew
 
-      - name: Generate temporary test signing key
+      - name: Restore fixed release signing key
         shell: bash
+        env:
+          BASE_64_SIGNING_KEY: ${{ secrets.BASE_64_SIGNING_KEY }}
+          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
         run: |
           set -euo pipefail
-          KEYSTORE="$RUNNER_TEMP/clint-home-test.jks"
-          KEYSTORE_PASS="$(openssl rand -hex 32)"
-          keytool -genkeypair -noprompt \
-            -keystore "$KEYSTORE" \
-            -storepass "$KEYSTORE_PASS" \
-            -keypass "$KEYSTORE_PASS" \
-            -alias clint-home-test \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 3650 \
-            -dname "CN=Clint Gecko Home Test CI, OU=Test, O=Anglesgirl"
-          {
-            printf 'sdk.dir=%s\n' "$ANDROID_HOME"
-            printf 'signingConfig.storeFile=%s\n' "$KEYSTORE"
-            printf 'signingConfig.storePassword=%s\n' "$KEYSTORE_PASS"
-            printf 'signingConfig.keyAlias=clint-home-test\n'
-            printf 'signingConfig.keyPassword=%s\n' "$KEYSTORE_PASS"
-          } > local.properties
+          test -n "$BASE_64_SIGNING_KEY"
+          printf '%s' "$BASE_64_SIGNING_KEY" | tr -d '\n' | base64 -d > app/release_keystore.jks
+          printf '%s\n' "$LOCAL_PROPERTIES" > local.properties
+          # sdk.dir in secret may not match runner; force it
+          sed -i "s|^sdk.dir=.*|sdk.dir=$ANDROID_HOME|" local.properties
+          grep -q '^sdk.dir=' local.properties || printf 'sdk.dir=%s\n' "$ANDROID_HOME" >> local.properties
 
-      - name: Build test APKs
+      - name: Build release APK
         run: ./gradlew -PonlyAbi=arm64-v8a assembleGithubRelease
 
       - name: List generated APKs
@@ -235,10 +226,10 @@ jobs:
           print("Verified official signed uBlock Origin 1.75.0 XPI in the ARM64 APK")
           PY
 
-      - name: Upload arm64 test APK
+      - name: Upload arm64 release APK
         uses: actions/upload-artifact@v7
         with:
-          name: Clint-Home-Test-arm64-v8a
+          name: ClintGecko-arm64-v8a
           path: app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
           if-no-files-found: warn
           retention-days: 30
