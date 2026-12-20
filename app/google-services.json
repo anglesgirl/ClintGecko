@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "43501865096",
+    "project_id": "clintgecko-35be3",
+    "storage_bucket": "clintgecko-35be3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:43501865096:android:f2feb4aa4db8a58a7c373d",
+        "android_client_info": {
+          "package_name": "com.anglesgirl.clintgecko"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJG1Qnt8FSrQ3q7Y09pvDhtYcTzb3pnss"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
