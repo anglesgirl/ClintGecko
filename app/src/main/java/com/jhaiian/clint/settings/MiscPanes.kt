@@ -172,7 +172,7 @@ fun DebugPane(activity: SettingsActivity) {
             activity.copyToClipboard("Bug Report Template", uiState.reportTemplate, activity.getString(R.string.crash_template_copied))
         },
         onOpenGithub = {
-            ignoreErrors { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/jhaiian/ClintGecko/issues/new"))) }
+            ignoreErrors { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/anglesgirl/ClintGecko/issues/new"))) }
         }
     )
 }

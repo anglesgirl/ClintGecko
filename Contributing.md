@@ -2,7 +2,7 @@
 
 Contributions, bug reports, and feature requests are welcome.
 
-1. [Open an issue](https://github.com/jhaiian/ClintGecko/issues) to report a bug or suggest a feature
+1. [Open an issue](https://github.com/anglesgirl/ClintGecko/issues) to report a bug or suggest a feature
 2. Fork the repo and create a branch for your change
 3. Submit a pull request with a clear description
 
@@ -66,7 +66,7 @@ Thank you for helping make the app available in more languages!
 ### Steps
 
 ```bash
-git clone https://github.com/jhaiian/ClintGecko.git
+git clone https://github.com/anglesgirl/ClintGecko.git
 cd ClintGecko
 ```
 

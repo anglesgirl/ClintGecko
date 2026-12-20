@@ -417,7 +417,7 @@
     <string name="about_license_text">الشيفرة المصدرية لهذا المشروع مرخّصة بموجب رخصة جنو العمومية الإصدار 3.0 (GPLv3).\n\nإن الاسمين \"Clint\" و\"Clint Gecko\" والشعار ولقطات الشاشة وجميع الأصول التجارية ذات الصلة علامات تجارية أو أصول مملوكة للمؤلف، وهي غير مرخّصة بموجب GPL. يتطلب استخدام هذه الأصول إذنًا صريحًا من المؤلف.</string>
     <string name="about_license_link_label">عرض رخصة GPL v3.0 ↗</string>
     <string name="about_opensource_text">الشيفرة المصدرية الكاملة متاحة للعامة على GitHub. نرحب بالمساهمات وتقارير الأخطاء وطلبات الميزات.</string>
-    <string name="about_github_url">github.com/jhaiian/ClintGecko \u2197</string>
+    <string name="about_github_url">github.com/anglesgirl/ClintGecko \u2197</string>
     <string name="about_section_keep_android_open">أبقوا أندرويد مفتوحًا</string>
     <string name="about_keep_android_open_text">تطرح Google شرطًا إلزاميًا للتحقق من هوية المطورين يهدد التثبيت الجانبي (sideloading) وأنظمة التطبيقات المستقلة على أندرويد، بما فيها تطبيقات مثل هذا التطبيق. اعرف المزيد وشاركنا صوتك.</string>
     <string name="about_keep_android_open_url">keepandroidopen.org \u2197</string>
@@ -425,7 +425,7 @@
     <string name="support_clint_summary">ساعد في إبقاء Clint مجانيًا إلى الأبد. فكّر في التبرع لمطوّر Clint.</string>
     <string name="support_clint_view_supporters_title">عرض الداعمين الحاليين</string>
     <string name="support_clint_view_supporters_summary">تعرّف على كل من ساهم في دعم تطوير Clint</string>
-    <string name="support_clint_markdown">## ساعد في إبقاء Clint مجانيًا إلى الأبد 💜\n\nClint مشروع مستقل مفتوح المصدر يبنيه مطوّر واحد يؤمن بأن الجميع يستحقون تجربة تصفح قابلة للتخصيص، بلا إعلانات ولا جدران دفع ولا ميزات مقفلة.\n\nتدعم تبرعاتك استمرار التطوير والصيانة والتحسينات المستقبلية. كل مساهمة، مهما كانت صغيرة، لها قيمة كبيرة وتساعد Clint على المضي قدمًا.\n\nسيبقى Clint مجانيًا دائمًا. شكرًا لك على كونك جزءًا من هذه الرحلة. 💜\n\n[![Patreon](https://img.shields.io/badge/Support%20me-Patreon-orange?style=for-the-badge&amp;logo=patreon)](https://patreon.com/Jhaiian)\n[![Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-red?style=for-the-badge&amp;logo=ko-fi)](https://ko-fi.com/jhaiian)\n[![Buy Me a Coffee](https://img.shields.io/badge/Support%20me-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black)](https://buymeacoffee.com/jhaiian)\n[![PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&amp;logo=paypal)](https://paypal.me/jhaiian)\n[![InstaPay QR](https://img.shields.io/badge/InstaPay%20QR-Philippines%20only-7C3AED?style=for-the-badge)](https://github.com/jhaiian/jhaiian/blob/main/docs/Insta%20Pay.jpg)</string>
+    <string name="support_clint_markdown">## ساعد في إبقاء Clint مجانيًا إلى الأبد 💜\n\nClint مشروع مستقل مفتوح المصدر يبنيه مطوّر واحد يؤمن بأن الجميع يستحقون تجربة تصفح قابلة للتخصيص، بلا إعلانات ولا جدران دفع ولا ميزات مقفلة.\n\nتدعم تبرعاتك استمرار التطوير والصيانة والتحسينات المستقبلية. كل مساهمة، مهما كانت صغيرة، لها قيمة كبيرة وتساعد Clint على المضي قدمًا.\n\nسيبقى Clint مجانيًا دائمًا. شكرًا لك على كونك جزءًا من هذه الرحلة. 💜\n\n</string>
     <string name="default_browser_title">المتصفح الافتراضي</string>
     <string name="default_browser_none">بدون</string>
     <string name="look_and_feel">المظهر والأسلوب</string>

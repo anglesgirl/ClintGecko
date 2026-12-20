@@ -29,13 +29,11 @@ import com.jhaiian.clint.ui.theme.ClintColors
 import com.jhaiian.clint.ui.theme.LocalClintColors
 
 private const val AUTHOR_URL = "https://linktr.ee/jhaiian"
-private const val GITHUB_URL = "https://github.com/jhaiian/ClintGecko"
+private const val GITHUB_URL = "https://github.com/anglesgirl/ClintGecko"
 private const val KEEP_ANDROID_OPEN_URL = "https://keepandroidopen.org"
-private const val DISCORD_URL = "https://discord.gg/4kUe4yPQ32"
-private const val REDDIT_URL = "https://www.reddit.com/r/ClintBrowser"
 private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
-private const val CONTACT_EMAIL_URL = "mailto:jhaiian@proton.me"
-private const val CONTRIBUTORS_URL = "https://github.com/jhaiian/ClintGecko/blob/main/Contributors.md"
+private const val ISSUES_URL = "https://github.com/anglesgirl/ClintGecko/issues"
+private const val CONTRIBUTORS_URL = "https://github.com/anglesgirl/ClintGecko/blob/fix/ublock-official-builtin/Contributors.md"
 private const val APACHE_2_LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0.txt"
 private const val GECKOVIEW_URL = "https://mozilla.github.io/geckoview/"
 private const val MPL_2_LICENSE_URL = "https://www.mozilla.org/MPL/2.0/"
@@ -254,21 +252,8 @@ fun AboutScreen(
             AboutLinkRow(stringResource(AboutSettings.TERMS.title), stringResource(R.string.about_legal_view), colors, onTermsClick)
         }
 
-        AboutCard(stringResource(AboutSettings.COMMUNITY.title), colors) {
-            Text(
-                stringResource(R.string.about_community_discord_text),
-                color = colors.onSurface,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-            AboutLinkRow(stringResource(R.string.about_community_discord_label), stringResource(R.string.about_community_discord_url), colors, { onLinkClick(DISCORD_URL) })
-            AboutThinDivider(colors.surfaceVariant)
-            AboutLinkRow(stringResource(R.string.about_community_reddit_label), stringResource(R.string.about_community_reddit_url), colors, { onLinkClick(REDDIT_URL) })
-        }
-
         AboutCard(stringResource(AboutSettings.CONTACT.title), colors) {
-            AboutLinkRow(stringResource(R.string.about_contact_email_label), stringResource(R.string.about_contact_email), colors, { onLinkClick(CONTACT_EMAIL_URL) })
+            AboutLinkRow(stringResource(R.string.about_contact_email_label), "github.com/anglesgirl/ClintGecko/issues", colors, { onLinkClick(ISSUES_URL) })
         }
 
         AboutCard(stringResource(R.string.about_section_more_apps), colors) {

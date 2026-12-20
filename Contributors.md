@@ -2,6 +2,8 @@
 
 ## Developers
 
+- [@anglesgirl](https://github.com/anglesgirl) — fork maintainer
+
 - [@jhaiian](https://github.com/jhaiian)
 - [@vonjooo](https://github.com/vonjooo)
 - [@Ahmedal2022](https://github.com/Ahmedal2022)

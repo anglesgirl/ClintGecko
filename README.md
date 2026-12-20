@@ -10,10 +10,10 @@ Android Firefox-based browser with ADM, media capture, and extensions.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blueviolet.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-blueviolet.svg)](https://developer.android.com)
-[![Stable](https://img.shields.io/badge/Stable-1.0.9-blueviolet.svg)](https://github.com/jhaiian/ClintGecko/releases/tag/v1.0.9)
-[![Beta](https://img.shields.io/badge/Beta-1.0.9-blueviolet.svg)](https://github.com/jhaiian/ClintGecko/releases/tag/v1.0.9)
-[![Downloads](https://img.shields.io/github/downloads/jhaiian/ClintGecko/total?color=blueviolet)](https://github.com/jhaiian/ClintGecko/releases)
-[![Open Source](https://img.shields.io/badge/Open%20Source-Yes-blueviolet.svg)](https://github.com/jhaiian/ClintGecko)
+[![Stable](https://img.shields.io/badge/Stable-1.1.3-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
+[![Beta](https://img.shields.io/badge/Beta-1.1.3-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/anglesgirl/ClintGecko/total?color=blueviolet)](https://github.com/anglesgirl/ClintGecko/releases)
+[![Open Source](https://img.shields.io/badge/Open%20Source-Yes-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko)
 
 <a href="https://trendshift.io/repositories/301608?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-301608" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/301608/daily?language=Kotlin" alt="jhaiian%2FClintGecko | Trendshift" width="250" height="55"/></a>
 
@@ -175,10 +175,6 @@ Your donations help support continued development, maintenance, and future impro
 Clint will always remain free. Thank you for being part of this journey. 💜
 
 [![Patreon](https://img.shields.io/badge/Support%20me-Patreon-orange?style=for-the-badge&logo=patreon)](https://patreon.com/Jhaiian)
-[![Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-red?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/jhaiian)
-[![Buy Me a Coffee](https://img.shields.io/badge/Support%20me-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jhaiian)
-[![PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal)](https://paypal.me/jhaiian)
-[![InstaPay QR](https://img.shields.io/badge/InstaPay%20QR-Philippines%20only-7C3AED?style=for-the-badge)](https://github.com/jhaiian/jhaiian/blob/main/docs/Insta%20Pay.jpg)
 
 ---
 
@@ -192,8 +188,8 @@ Clint will always remain free. Thank you for being part of this journey. 💜
 
 Download the latest APK from GitHub, or get Clint Gecko from Orion Store or Obtainium to receive updates automatically.
 
-<a href="https://github.com/jhaiian/ClintGecko/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80" /></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/jhaiian/ClintGecko"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80" /></a>
+<a href="https://github.com/anglesgirl/ClintGecko/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80" /></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/anglesgirl/ClintGecko"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="80" /></a>
 <a href="https://rookieenough.github.io/Orion-Data/app/?id=clintgecko"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="58" /></a>
 
 ---
@@ -202,11 +198,11 @@ Download the latest APK from GitHub, or get Clint Gecko from Orion Store or Obta
 
 Contributions, bug reports, and feature requests are welcome.
 
-1. [Open an issue](https://github.com/jhaiian/ClintGecko/issues) to report a bug or suggest a feature.
+1. [Open an issue](https://github.com/anglesgirl/ClintGecko/issues) to report a bug or suggest a feature.
 2. Fork the repo and create a branch for your change.
 3. Submit a pull request with a clear description.
 
-To report a crash, use the built‑in **Debug & Crash Reports** screen. It generates a pre‑filled GitHub issue template with your device info and crash log. For more details, see [Contributing.md](https://github.com/jhaiian/ClintGecko/blob/main/Contributing.md).
+To report a crash, use the built‑in **Debug & Crash Reports** screen. It generates a pre‑filled GitHub issue template with your device info and crash log. For more details, see [Contributing.md](https://github.com/anglesgirl/ClintGecko/blob/fix/ublock-official-builtin/Contributing.md).
 
 ---
 
@@ -233,11 +229,11 @@ Join the official Clint Gecko community on Discord and Reddit to share feedback,
 
 ## License
 
-The source code of this project is licensed under the [GNU General Public License v3.0 (GPLv3)](https://github.com/jhaiian/ClintGecko/blob/main/LICENSE).  
+The source code of this project is licensed under the [GNU General Public License v3.0 (GPLv3)](https://github.com/anglesgirl/ClintGecko/blob/fix/ublock-official-builtin/LICENSE).  
 
 The names "Clint" and "Clint Gecko," the logo, screenshots, and all related branding assets are **trademarks** or **proprietary assets** of the author and are **not licensed under the GPL**. Use of these assets requires explicit permission from the author.
 
-All libraries used in this app have their own licenses. Please comply with their respective license terms. See [Attribution.md](https://github.com/jhaiian/ClintGecko/blob/main/Attribution.md) for details.
+All libraries used in this app have their own licenses. Please comply with their respective license terms. See [Attribution.md](https://github.com/anglesgirl/ClintGecko/blob/fix/ublock-official-builtin/Attribution.md) for details.
 
 ---
 

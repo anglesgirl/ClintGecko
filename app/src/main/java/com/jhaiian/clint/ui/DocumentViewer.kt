@@ -17,15 +17,15 @@ object DocumentViewer {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     const val PRIVACY_POLICY_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/PRIVACY_POLICY.md"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/PRIVACY_POLICY.md"
     const val TERMS_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/TERMS_OF_SERVICE.md"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/TERMS_OF_SERVICE.md"
     const val CHANGELOG_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/CHANGELOG.md"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/CHANGELOG.md"
     const val ATTRIBUTION_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/Attribution.md"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Attribution.md"
     const val SUPPORTERS_URL =
-        "https://raw.githubusercontent.com/jhaiian/ClintGecko/main/Supporters.md"
+        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Supporters.md"
 
     private fun Context.findActivity(): Activity? {
         var ctx = this

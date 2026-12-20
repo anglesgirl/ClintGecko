@@ -4,6 +4,14 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.3
+
+- Privacy policy, terms, changelog, attribution and supporters documents now load from our own mirror.
+- Privacy policy now describes the Firebase Analytics and Crashlytics included since v1.1.2.
+- About page and feedback links point to our own repository.
+
+---
+
 # v1.0.9
 
 Clint can now find every file on a web page for you. The new Grabber lets you scan a page, pick what you want, and download it all at once. Downloads are also faster and steadier, and your extensions can now update on their own.

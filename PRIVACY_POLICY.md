@@ -29,7 +29,7 @@ Because GeckoView handles page rendering, JavaScript execution, and much of the 
 
 ## Data We Do Not Collect
 
-Clint Gecko does not collect, store, transmit, or share any personal data. There are no analytics, no crash reporting services, no advertising SDKs, and no backend servers. The developer has no access to your browsing activity, search history, or any other information generated while using the app.
+Clint Gecko does not collect or share your browsing activity, search history, or page content, and includes no advertising SDKs. This build includes Firebase Analytics and Firebase Crashlytics (Google) for anonymous usage statistics and crash reports, as described in the Third-Party Services section below. The developer has no access to your browsing activity or search history.
 
 ---
 
@@ -558,13 +558,13 @@ Clint Gecko requests the following permissions:
 - **WAKE_LOCK** – Prevents your device from sleeping while a download is in progress so files don't get stuck halfway.
 - **RECEIVE_BOOT_COMPLETED** – Checks for unfinished downloads after your device restarts and resumes them automatically.
 
-No permission is used for tracking or data collection.
+No permission is used for advertising or tracking you across apps or websites.
 
 ---
 
 ## Crash Logs
 
-If the app crashes, Clint Gecko saves a crash log on your device so you can look at it in Debug & Crash Reports. This includes crashes caused by the Gecko engine. Engine crashes are saved locally in the same way, and the engine's own crash reporting to Mozilla stays turned off. These logs stay on your device. Nothing is sent automatically. If you want to report a bug, you choose whether to copy a log and share it on GitHub or with the developer. Crash logs can include technical details about your device and the app's state, so look through a log before sharing it. You can delete saved logs at any time from Settings.
+If the app crashes, Clint Gecko saves a crash log on your device so you can look at it in Debug & Crash Reports. This includes crashes caused by the Gecko engine. Engine crashes are saved locally in the same way, and the engine's own crash reporting to Mozilla stays turned off. These local logs stay on your device. Separately, Firebase Crashlytics automatically sends crash reports (stack traces and basic device/app information) to Google so crashes can be fixed; see Third-Party Services below. If you want to report a bug, you choose whether to copy a log and share it on GitHub or with the developer. Crash logs can include technical details about your device and the app's state, so look through a log before sharing it. You can delete saved logs at any time from Settings.
 
 ---
 
@@ -582,7 +582,12 @@ Clint Gecko does not knowingly collect any personal information from anyone, inc
 
 ## Third-Party Services
 
-Clint Gecko does not include analytics, advertising, or tracking SDKs.
+Clint Gecko includes **Firebase Analytics** and **Firebase Crashlytics**, provided by Google:
+
+- **Firebase Analytics** collects anonymous, aggregated usage statistics (such as app opens, session counts, device model, Android version, and app version) to understand how many people use the app. It does not receive your browsing history, the pages you visit, or your search queries.
+- **Firebase Crashlytics** automatically sends crash reports when the app crashes, including stack traces, device model, Android version, and app version, so bugs can be diagnosed and fixed.
+
+Data collected by Firebase is processed by Google under the [Google Privacy Policy](https://policies.google.com/privacy) and the [Firebase Privacy and Security documentation](https://firebase.google.com/support/privacy). Clint Gecko includes no advertising SDKs.
 
 However, the search engine or services you choose (such as DuckDuckGo, Brave Search, Ecosia, Google, or a custom one you configure) may collect data according to their own privacy policies. Clint Gecko has no control over those services. Additionally:
 
@@ -612,10 +617,10 @@ Any updates to this privacy policy will be reflected in this document on the Git
 ## Open Source
 
 Clint Gecko is fully open source. You can review the source code to verify how the app works at:
-https://github.com/jhaiian/ClintGecko
+https://github.com/anglesgirl/ClintGecko
 
 ---
 
 ## Contact
 
-If you have questions about this privacy policy, you can reach the developer at `jhaiian@proton.me` or through the community Discord at https://discord.gg/4kUe4yPQ32
+If you have questions about this privacy policy, you can open an issue at https://github.com/anglesgirl/ClintGecko/issues

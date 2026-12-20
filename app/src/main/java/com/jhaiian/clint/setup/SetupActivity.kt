@@ -59,8 +59,8 @@ class SetupActivity : ClintActivity(), OverlayHostActivity {
     }
 
     companion object {
-        const val PRIVACY_POLICY_URL = "https://github.com/jhaiian/ClintGecko/blob/main/PRIVACY_POLICY.md"
-        const val TERMS_URL = "https://github.com/jhaiian/ClintGecko/blob/main/TERMS_OF_SERVICE.md"
+        const val PRIVACY_POLICY_URL = "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/PRIVACY_POLICY.md"
+        const val TERMS_URL = "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/TERMS_OF_SERVICE.md"
         const val PREF_NOTIFICATIONS_ASKED = "setup_notifications_asked"
 
         fun notificationsAllowed(context: Context): Boolean =
