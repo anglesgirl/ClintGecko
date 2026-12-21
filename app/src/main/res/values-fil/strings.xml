@@ -384,7 +384,7 @@
     <string name="about_section_license">LISENSYA</string>
     <string name="about_section_repository">SOURCE CODE</string>
     <string name="about_created_by">Ginawa ni</string>
-    <string name="about_description">Ang Clint Gecko ay isang open-source na browser na batay sa Firefox, na may built-in na ADM (Advanced Download Manager) at Media Capture. Layunin ng Clint Gecko na maging all-in-one mong browser habang nananatiling kaaya-aya gamitin at lubos na customizable. Sa bawat update, palapit nang palapit ang Clint Gecko sa layuning iyon.\n\nAng Jhaiian ecosystem ay may hanggang 500 posibleng kombinasyon ng theme para maiayon mo ang iyong karanasan sa pagba-browse sa gusto mo.\n\nPrayoridad din ang privacy. Naka-opt out ang Clint Gecko sa telemetry ng GeckoView at Mozilla, kaya walang telemetry data na naipapadala sa Mozilla sa pamamagitan ng mga serbisyong iyon. Hindi kumokolekta ng personal mong data ang Clint dahil wala itong backend, analytics, o server para sa pangongolekta ng data. Idinisenyo ang lahat para gumana mismo sa iyong device.</string>
+    <string name="about_description">Ang Clint Gecko ay isang open-source na browser na batay sa Firefox na may built-in na ADM (Advanced Download Manager) at Media Capture. Layunin ng Clint Gecko na maging ultimate all-in-one browser mo habang nananatiling kaaya-ayang gamitin at lubos na napapasadya. Sa bawat update, lalong lumalapit ang Clint Gecko sa layuning iyon.\n\nHanggang 500 posibleng kombinasyon ng tema ang nagbibigay-daan sa iyong i-personalize ang iyong karanasan sa pag-browse ayon sa gusto mo.\n\nPriyoridad din ang privacy. Naka-configure ang Clint Gecko na mag-opt out sa telemetry ng GeckoView at Mozilla, kaya hindi naipapadala ang telemetry data sa Mozilla sa pamamagitan ng mga serbisyong iyon. Kasama sa build na ito ang Firebase Analytics at Firebase Crashlytics para sa anonymous na istatistika ng paggamit at mga ulat ng pag-crash; hindi nila kailanman natatanggap ang iyong kasaysayan ng pag-browse, mga pahinang binibisita mo, o ang iyong mga paghahanap. Tingnan ang patakaran sa privacy para sa mga detalye.</string>
     <string name="about_version_info">Bersyon: %1$s (build %2$d)\nDevice architecture: %3$s</string>
     <string name="about_license_text">Ang source code ng proyektong ito ay lisensyado sa ilalim ng GNU General Public License v3.0 (GPLv3).\n\nAng mga pangalang \"Clint\" at \"Clint Gecko,\" ang logo, mga screenshot, at lahat ng kaugnay na branding asset ay mga trademark o proprietary asset ng may-akda at hindi sakop ng GPL license. Kailangan ng malinaw na pahintulot mula sa may-akda para magamit ang mga asset na ito.</string>
     <string name="about_license_link_label">Tingnan ang GPL v3.0 license \u2197</string>
@@ -711,13 +711,6 @@
     <string name="about_section_contact">CONTACT</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">MGA CONTRIBUTOR</string>
-    <string name="about_section_more_apps">IBA PANG APP NG DEVELOPER</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Open-source na local music player na may synced lyrics at napapasadyang mga tema.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Video player para sa Android na gawa sa Rust, may motion interpolation.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Magaang browser na may ADM, ad blocking, media capture, at suporta sa maraming profile.</string>
     <string name="about_contributors_text">Tingnan ang kumpletong listahan ng mga taong nag-contribute sa Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">MGA GINAMIT NA LIBRARY</string>
@@ -754,7 +747,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">Nagbibigay ng HSV color wheel at brightness slider sa custom na color picker.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">Buksan sa app?</string>
     <string name="open_in_app_dialog_message">Gustong buksan ng %1$s ang %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Manatili dito</string>

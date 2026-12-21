@@ -377,7 +377,7 @@
     <string name="about_section_license">LISENSI</string>
     <string name="about_section_repository">KODE SUMBER</string>
     <string name="about_created_by">Dibuat oleh</string>
-    <string name="about_description">Clint Gecko adalah browser open source berbasis Firefox dengan ADM (Advanced Download Manager) dan Perekam Media bawaan. Tujuan Clint Gecko adalah menjadi browser serba ada terbaik bagi Anda, sekaligus tetap nyaman digunakan dan bisa disesuaikan sepenuhnya. Di setiap pembaruan, Clint Gecko terus semakin dekat dengan tujuan itu.\n\nEkosistem Jhaiian menyediakan hingga 500 kombinasi tema, sehingga Anda bisa menyesuaikan pengalaman menjelajah sesuai selera.\n\nPrivasi juga menjadi prioritas. Clint Gecko dikonfigurasi untuk menolak telemetri GeckoView dan Mozilla, sehingga data telemetri tidak dikirim ke Mozilla melalui layanan tersebut. Clint sendiri tidak mengumpulkan data pribadi Anda karena tidak memiliki backend, analitik, ataupun server pengumpul data. Semuanya dirancang untuk berjalan langsung di perangkat Anda.</string>
+    <string name="about_description">Clint Gecko adalah peramban sumber terbuka berbasis Firefox dengan ADM (Advanced Download Manager) dan Media Capture bawaan. Tujuan Clint Gecko adalah menjadi peramban serba bisa terbaik Anda sambil tetap nyaman digunakan dan sangat dapat disesuaikan. Dengan setiap pembaruan, Clint Gecko semakin dekat dengan tujuan itu.\n\nHingga 500 kombinasi tema yang mungkin memungkinkan Anda mempersonalisasi pengalaman menjelajah sesuai selera.\n\nPrivasi juga menjadi prioritas. Clint Gecko dikonfigurasi untuk menolak telemetri GeckoView dan Mozilla, sehingga data telemetri tidak dikirim ke Mozilla melalui layanan tersebut. Build ini menyertakan Firebase Analytics dan Firebase Crashlytics untuk statistik penggunaan anonim dan laporan kerusakan; keduanya tidak pernah menerima riwayat penjelajahan, halaman yang Anda kunjungi, atau kueri pencarian Anda. Lihat kebijakan privasi untuk detailnya.</string>
     <string name="about_version_info">Versi: %1$s (build %2$d)\nArsitektur perangkat: %3$s</string>
     <string name="about_license_text">Kode sumber proyek ini dilisensikan di bawah GNU General Public License v3.0 (GPLv3).\n\nNama \"Clint\" dan \"Clint Gecko\", logo, screenshot, serta semua aset merek terkait adalah merek dagang atau aset milik pembuatnya dan tidak dilisensikan di bawah GPL. Penggunaan aset tersebut memerlukan izin tertulis dari pembuatnya.</string>
     <string name="about_license_link_label">Lihat lisensi GPL v3.0 ↗</string>
@@ -704,13 +704,6 @@
     <string name="about_section_contact">KONTAK</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">KONTRIBUTOR</string>
-    <string name="about_section_more_apps">APLIKASI LAIN DARI PENGEMBANG</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Pemutar musik lokal open source dengan lirik tersinkron dan tema yang dapat disesuaikan.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Pemutar video Android yang dibuat dengan Rust, dengan interpolasi gerak.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Browser ringan dengan ADM, pemblokir iklan, perekaman media, dan dukungan multi-profil.</string>
     <string name="about_contributors_text">Lihat daftar lengkap orang-orang yang telah berkontribusi untuk Clint.</string>
     <string name="about_contributors_link">Contributors.md ↗</string>
     <string name="about_section_libraries">LIBRARY YANG DIGUNAKAN</string>
@@ -747,7 +740,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 ↗</string>
     <string name="about_library_colorpicker_usage">Menjalankan roda warna HSV dan penggeser kecerahan di pemilih warna kustom.</string>
-    <string name="about_linktree_url">jhaiian ↗</string>
     <string name="open_in_app_dialog_title">Buka di aplikasi?</string>
     <string name="open_in_app_dialog_message">%1$s ingin membuka %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Tetap di sini</string>

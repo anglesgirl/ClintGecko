@@ -385,7 +385,7 @@
     <string name="about_section_license">LICENCE</string>
     <string name="about_section_repository">CODE SOURCE</string>
     <string name="about_created_by">Créé par</string>
-    <string name="about_description">Clint Gecko est un navigateur open source basé sur Firefox, doté d\'un gestionnaire de téléchargements avancé (ADM) et d\'une capture de médias (Media Capture) intégrés. L\'objectif de Clint Gecko est de devenir votre navigateur tout-en-un ultime, tout en restant agréable à utiliser et hautement personnalisable. À chaque mise à jour, Clint Gecko se rapproche un peu plus de cet objectif.\n\nL\'écosystème Jhaiian propose jusqu\'à 500 combinaisons de thèmes possibles, pour personnaliser votre navigation selon vos goûts.\n\nLa confidentialité est aussi une priorité. Clint Gecko est configuré pour désactiver la télémétrie de GeckoView et de Mozilla, ce qui empêche l\'envoi de données de télémétrie à Mozilla par ces services. Clint lui-même ne collecte aucune donnée personnelle, car il n\'a ni backend, ni outil d\'analyse, ni serveur de collecte de données. Tout est conçu pour fonctionner directement sur votre appareil.</string>
+    <string name="about_description">Clint Gecko est un navigateur open source basé sur Firefox, avec ADM (Advanced Download Manager) et Media Capture intégrés. L’objectif de Clint Gecko est d’être votre navigateur tout-en-un ultime tout en restant agréable à utiliser et hautement personnalisable. À chaque mise à jour, Clint Gecko se rapproche de cet objectif.\n\nJusqu’à 500 combinaisons de thèmes possibles vous permettent de personnaliser votre expérience de navigation selon vos goûts.\n\nLa confidentialité est aussi une priorité. Clint Gecko est configuré pour refuser la télémétrie de GeckoView et de Mozilla, empêchant l’envoi de données de télémétrie à Mozilla via ces services. Cette version inclut Firebase Analytics et Firebase Crashlytics pour des statistiques d’utilisation anonymes et des rapports de plantage ; ils ne reçoivent jamais votre historique de navigation, les pages que vous visitez ni vos recherches. Voir la politique de confidentialité pour plus de détails.</string>
     <string name="about_version_info">Version\u00A0: %1$s (build %2$d)\nArchitecture de l\'appareil\u00A0: %3$s</string>
     <string name="about_license_text">Le code source de ce projet est publié sous licence publique générale GNU v3.0 (GPLv3).\n\nLes noms «\u00A0Clint\u00A0» et «\u00A0Clint Gecko\u00A0», le logo, les captures d\'écran et tous les éléments de marque associés sont des marques ou des biens propres à l\'auteur et ne sont pas couverts par la licence GPL. L\'utilisation de ces éléments nécessite l\'autorisation expresse de l\'auteur.</string>
     <string name="about_license_link_label">Voir la licence GPL v3.0 ↗</string>
@@ -712,13 +712,6 @@
     <string name="about_section_contact">CONTACT</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">CONTRIBUTEURS</string>
-    <string name="about_section_more_apps">AUTRES APPLICATIONS DU DÉVELOPPEUR</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Lecteur de musique local open source avec paroles synchronisées et thèmes personnalisables.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Un lecteur vidéo Android conçu avec Rust, avec interpolation de mouvement.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Navigateur léger avec ADM, blocage des publicités, capture de médias et prise en charge de plusieurs profils.</string>
     <string name="about_contributors_text">Consultez la liste complète des personnes qui ont contribué à Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">BIBLIOTHÈQUES UTILISÉES</string>
@@ -755,7 +748,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">Alimente la roue chromatique TSV et le curseur de luminosité du sélecteur de couleurs personnalisé.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">Ouvrir dans l\'application\u00A0?</string>
     <string name="open_in_app_dialog_message">%1$s souhaite ouvrir %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Rester ici</string>

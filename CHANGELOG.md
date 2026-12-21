@@ -4,6 +4,12 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.10
+
+- About page cleanup: description aligned with the privacy policy (Firebase anonymous usage statistics and crash reports), upstream author link and "more apps" promotion removed.
+
+---
+
 # v1.1.9
 
 - LIBVIO playback black screen / fullscreen glass mask: strip the player overlay layer covering the video.

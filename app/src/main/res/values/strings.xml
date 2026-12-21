@@ -385,7 +385,7 @@
     <string name="about_section_license">LICENSE</string>
     <string name="about_section_repository">SOURCE CODE</string>
     <string name="about_created_by">Created by</string>
-    <string name="about_description">Clint Gecko is an open-source Firefox-based browser with a built-in ADM (Advanced Download Manager) and Media Capture. The goal of Clint Gecko is to be your ultimate all-in-one browser while remaining pleasant to use and highly customizable. With every update, Clint Gecko continues to get closer to that goal.\n\nThe Jhaiian ecosystem offers up to 500 possible theme combinations, allowing you to personalize your browsing experience to your liking.\n\nPrivacy is also a priority. Clint Gecko is configured to opt out of GeckoView and Mozilla telemetry, preventing telemetry data from being sent to Mozilla through those services. Clint itself doesn\u2019t collect your personal data because it has no backend, analytics, or data collection servers. Everything is designed to work directly on your device.</string>
+    <string name="about_description">Clint Gecko is an open-source Firefox-based browser with a built-in ADM (Advanced Download Manager) and Media Capture. The goal of Clint Gecko is to be your ultimate all-in-one browser while remaining pleasant to use and highly customizable. With every update, Clint Gecko continues to get closer to that goal.\n\nUp to 500 possible theme combinations let you personalize your browsing experience to your liking.\n\nPrivacy is also a priority. Clint Gecko is configured to opt out of GeckoView and Mozilla telemetry, preventing telemetry data from being sent to Mozilla through those services. This build includes Firebase Analytics and Firebase Crashlytics for anonymous usage statistics and crash reports; they never receive your browsing history, the pages you visit, or your search queries. See the privacy policy for details.</string>
     <string name="about_version_info">Version: %1$s (build %2$d)\nDevice architecture: %3$s</string>
     <string name="about_license_text">The source code of this project is licensed under the GNU General Public License v3.0 (GPLv3).\n\nThe names \"Clint\" and \"Clint Gecko,\" the logo, screenshots, and all related branding assets are trademarks or proprietary assets of the author and are not licensed under the GPL. Use of these assets requires explicit permission from the author.</string>
     <string name="about_license_link_label">View GPL v3.0 license \u2197</string>
@@ -712,13 +712,6 @@
     <string name="about_section_contact">CONTACT</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">CONTRIBUTORS</string>
-    <string name="about_section_more_apps">MORE APPS BY THE DEVELOPER</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Open-source local music player with synced lyrics and customizable themes.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">An Android video player built with Rust, featuring motion interpolation.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Lightweight browser with ADM, ad blocking, media capture, and multi-profile support.</string>
     <string name="about_contributors_text">View the full list of people who contributed to Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">USED LIBRARIES</string>
@@ -755,7 +748,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">Powers the HSV color wheel and brightness slider in the custom color picker.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">Open in app?</string>
     <string name="open_in_app_dialog_message">%1$s wants to open %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Stay here</string>

@@ -377,7 +377,7 @@
     <string name="about_section_license">许可证</string>
     <string name="about_section_repository">源代码</string>
     <string name="about_created_by">作者</string>
-    <string name="about_description">Clint Gecko 是一款基于 Firefox 内核的开源浏览器，内置 ADM（高级下载管理器）与媒体嗅探抓取功能。Clint Gecko 的目标是成为您的全能浏览器，同时保持流畅好用、高度可定制，并且每次更新都在向这个目标靠近。\n\nJhaiian 生态提供多达 500 种主题搭配，让您按自己的喜好打造专属的浏览体验。\n\n我们同样重视隐私。Clint Gecko 已配置为退出 GeckoView 和 Mozilla 的遥测，不会通过这些服务向 Mozilla 发送遥测数据。Clint 本身不会收集您的个人数据，因为它没有后端、统计分析或数据收集服务器，一切都直接在您的设备上运行。</string>
+    <string name="about_description">Clint Gecko 是一款基于 Firefox 内核的开源浏览器，内置 ADM（高级下载管理器）与媒体嗅探抓取功能。Clint Gecko 的目标是成为您的全能浏览器，同时保持流畅好用、高度可定制，并且每次更新都在向这个目标靠近。\n\n多达 500 种主题搭配，让您按自己的喜好打造专属的浏览体验。\n\n我们同样重视隐私。Clint Gecko 已配置为退出 GeckoView 和 Mozilla 的遥测，不会通过这些服务向 Mozilla 发送遥测数据。本版本包含 Firebase Analytics 与 Firebase Crashlytics，用于匿名使用统计和崩溃报告；它们不会收到您的浏览历史、访问的页面或搜索内容。详情见隐私政策。</string>
     <string name="about_version_info">版本：%1$s（内部版本 %2$d）\n设备架构：%3$s</string>
     <string name="about_license_text">本项目源代码采用 GNU 通用公共许可证第 3 版（GPLv3）授权。\n\n“Clint”与“Clint Gecko”名称、图标徽标、屏幕截图及所有相关品牌资产均为作者专属所有的专有资产，不属于 GPL 授权范畴。使用上述资产须获得作者的明示许可。</string>
     <string name="about_license_link_label">查看 GPL v3.0 开源协议 \u2197</string>
@@ -704,13 +704,6 @@
     <string name="about_section_contact">联系方式</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">贡献者</string>
-    <string name="about_section_more_apps">开发者的更多应用</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">开源本地音乐播放器，支持歌词同步和可自定义的主题。</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">使用 Rust 构建的 Android 视频播放器，支持视频插帧。</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">轻量级浏览器，支持 ADM、广告拦截、媒体嗅探抓取和多身份组。</string>
     <string name="about_contributors_text">查看为 Clint做出贡献的完整成员名单。</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">使用的开源库</string>
@@ -747,7 +740,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">为自定义取色器中的 HSV 色轮和明度滑块提供支持。</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">在外部应用中打开？</string>
     <string name="open_in_app_dialog_message">%1$s 请求打开 %2$s。</string>
     <string name="open_in_app_dialog_stay_here">留在浏览器</string>

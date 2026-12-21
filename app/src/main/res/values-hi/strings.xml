@@ -384,7 +384,7 @@
     <string name="about_section_license">लाइसेंस</string>
     <string name="about_section_repository">सोर्स कोड</string>
     <string name="about_created_by">बनाने वाले</string>
-    <string name="about_description">Clint Gecko एक ओपन-सोर्स ब्राउज़र है, जो Firefox पर आधारित है. इसमें ADM (Advanced Download Manager) और मीडिया कैप्चर पहले से मौजूद हैं. Clint Gecko का मकसद है आपका सबसे बेहतरीन ऑल-इन-वन ब्राउज़र बनना, जो इस्तेमाल में आसान हो और जिसे अपनी पसंद के हिसाब से पूरी तरह बदला जा सके. हर अपडेट के साथ Clint Gecko इस मकसद के और करीब पहुंच रहा है.\n\nJhaiian इकोसिस्टम में थीम के 500 तक कॉम्बिनेशन मिलते हैं, ताकि आप ब्राउज़िंग को अपनी पसंद के मुताबिक बना सकें.\n\nनिजता भी हमारी प्राथमिकता है. Clint Gecko को इस तरह सेट किया गया है कि वह GeckoView और Mozilla टेलीमेट्री से बाहर रहे, ताकि इन सेवाओं के ज़रिए कोई टेलीमेट्री डेटा Mozilla को न भेजा जाए. Clint खुद भी आपका निजी डेटा इकट्ठा नहीं करता, क्योंकि इसका कोई बैकएंड, एनालिटिक्स या डेटा इकट्ठा करने वाला सर्वर नहीं है. सब कुछ सीधे आपके डिवाइस पर काम करने के लिए बनाया गया है.</string>
+    <string name="about_description">Clint Gecko एक ओपन-सोर्स Firefox-आधारित ब्राउज़र है जिसमें ADM (Advanced Download Manager) और Media Capture अंतर्निहित हैं। Clint Gecko का लक्ष्य आपका अंतिम ऑल-इन-वन ब्राउज़र बनना है, जबकि यह उपयोग में सुखद और अत्यधिक अनुकूलन योग्य बना रहे। हर अपडेट के साथ Clint Gecko उस लक्ष्य के और करीब आता है।\n\n500 तक संभावित थीम संयोजन आपको अपने ब्राउज़िंग अनुभव को अपनी पसंद के अनुसार वैयक्तिकृत करने देते हैं।\n\nगोपनीयता भी प्राथमिकता है। Clint Gecko को GeckoView और Mozilla टेलीमेट्री से ऑप्ट आउट करने के लिए कॉन्फ़िगर किया गया है, जिससे उन सेवाओं के माध्यम से Mozilla को टेलीमेट्री डेटा नहीं भेजा जाता। इस बिल्ड में अनाम उपयोग आँकड़ों और क्रैश रिपोर्ट के लिए Firebase Analytics और Firebase Crashlytics शामिल हैं; उन्हें आपका ब्राउज़िंग इतिहास, आपके द्वारा देखे गए पेज या आपकी खोज क्वेरी कभी नहीं मिलतीं। विवरण के लिए गोपनीयता नीति देखें।</string>
     <string name="about_version_info">वर्शन: %1$s (बिल्ड %2$d)\nडिवाइस आर्किटेक्चर: %3$s</string>
     <string name="about_license_text">इस प्रोजेक्ट का सोर्स कोड GNU General Public License v3.0 (GPLv3) के तहत लाइसेंस किया गया है.\n\n\"Clint\" और \"Clint Gecko\" नाम, लोगो, स्क्रीनशॉट और इनसे जुड़ी सभी ब्रैंडिंग सामग्री लेखक के ट्रेडमार्क या मालिकाना संपत्ति हैं और ये GPL के तहत लाइसेंस नहीं की गई हैं. इनका इस्तेमाल करने के लिए लेखक की साफ़ अनुमति ज़रूरी है.</string>
     <string name="about_license_link_label">GPL v3.0 लाइसेंस देखें ↗</string>
@@ -711,13 +711,6 @@
     <string name="about_section_contact">संपर्क</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">योगदान देने वाले</string>
-    <string name="about_section_more_apps">डेवलपर के और ऐप्स</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">ओपन-सोर्स लोकल म्यूज़िक प्लेयर, जिसमें सिंक्ड लिरिक्स और मनचाहे थीम की सुविधा है.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Rust में बना Android वीडियो प्लेयर, जिसमें मोशन इंटरपोलेशन की सुविधा है.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">हल्का ब्राउज़र, जिसमें ADM, विज्ञापन ब्लॉकिंग, मीडिया कैप्चर और कई प्रोफ़ाइल का सपोर्ट है.</string>
     <string name="about_contributors_text">Clint में योगदान देने वाले सभी लोगों की पूरी सूची देखें.</string>
     <string name="about_contributors_link">Contributors.md ↗</string>
     <string name="about_section_libraries">इस्तेमाल की गई लाइब्रेरी</string>
@@ -754,7 +747,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 ↗</string>
     <string name="about_library_colorpicker_usage">कस्टम कलर पिकर में HSV कलर व्हील और चमक का स्लाइडर चलाती है.</string>
-    <string name="about_linktree_url">jhaiian ↗</string>
     <string name="open_in_app_dialog_title">ऐप में खोलना है?</string>
     <string name="open_in_app_dialog_message">%1$s, %2$s खोलना चाहता है.</string>
     <string name="open_in_app_dialog_stay_here">यहीं रहें</string>

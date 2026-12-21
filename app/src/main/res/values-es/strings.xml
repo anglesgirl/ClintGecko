@@ -389,7 +389,7 @@
     <string name="about_section_license">LICENCIA</string>
     <string name="about_section_repository">CÓDIGO FUENTE</string>
     <string name="about_created_by">Creado por</string>
-    <string name="about_description">Clint Gecko es un navegador de código abierto basado en Firefox, con un ADM (Gestor de Descargas Avanzado) integrado y Captura de medios. El objetivo de Clint Gecko es ser tu navegador todo en uno, sin dejar de ser agradable de usar y muy personalizable. Con cada actualización, Clint Gecko se acerca más a esa meta.\n\nEl ecosistema Jhaiian ofrece hasta 500 combinaciones de temas para que personalices tu experiencia de navegación a tu gusto.\n\nLa privacidad también es una prioridad. Clint Gecko está configurado para excluirse de la telemetría de GeckoView y de Mozilla, de modo que no se envíen datos de telemetría a Mozilla a través de esos servicios. Clint no recopila tus datos personales porque no tiene backend, ni analíticas, ni servidores de recopilación de datos. Todo está pensado para funcionar directamente en tu dispositivo.</string>
+    <string name="about_description">Clint Gecko es un navegador de código abierto basado en Firefox con ADM (Advanced Download Manager) y Media Capture integrados. El objetivo de Clint Gecko es ser tu navegador todo en uno definitivo, manteniéndose agradable de usar y muy personalizable. Con cada actualización, Clint Gecko se acerca más a ese objetivo.\n\nHasta 500 combinaciones de temas posibles te permiten personalizar tu experiencia de navegación a tu gusto.\n\nLa privacidad también es una prioridad. Clint Gecko está configurado para excluirse de la telemetría de GeckoView y Mozilla, evitando que se envíen datos de telemetría a Mozilla a través de esos servicios. Esta versión incluye Firebase Analytics y Firebase Crashlytics para estadísticas de uso anónimas e informes de fallos; nunca reciben tu historial de navegación, las páginas que visitas ni tus búsquedas. Consulta la política de privacidad para más detalles.</string>
     <string name="about_version_info">Versión: %1$s (compilación %2$d)\nArquitectura del dispositivo: %3$s</string>
     <string name="about_license_text">El código fuente de este proyecto está licenciado bajo la Licencia Pública General de GNU v3.0 (GPLv3).\n\nLos nombres \"Clint\" y \"Clint Gecko\", el logotipo, las capturas de pantalla y demás elementos de marca son marcas registradas o propiedad exclusiva del autor, y no están cubiertos por la GPL. Usar estos elementos requiere permiso explícito del autor.</string>
     <string name="about_license_link_label">Ver la licencia GPL v3.0 \u2197</string>
@@ -716,13 +716,6 @@
     <string name="about_section_contact">CONTACTO</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">COLABORADORES</string>
-    <string name="about_section_more_apps">MÁS APPS DEL DESARROLLADOR</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Reproductor de música local de código abierto con letras sincronizadas y temas personalizables.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Reproductor de vídeo para Android creado con Rust, con interpolación de movimiento.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Navegador ligero con ADM, bloqueo de anuncios, captura de contenido multimedia y compatibilidad con varios perfiles.</string>
     <string name="about_contributors_text">Consulta la lista completa de personas que han colaborado con Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">BIBLIOTECAS UTILIZADAS</string>
@@ -759,7 +752,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Licencia Apache 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">Habilita la rueda de color HSV y el control de brillo del selector de color personalizado.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">¿Abrir en la app?</string>
     <string name="open_in_app_dialog_message">%1$s quiere abrir %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Quedarme aquí</string>

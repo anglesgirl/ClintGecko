@@ -385,7 +385,7 @@
     <string name="about_section_license">LICENÇA</string>
     <string name="about_section_repository">CÓDIGO-FONTE</string>
     <string name="about_created_by">Criado por</string>
-    <string name="about_description">O Clint Gecko é um navegador de código aberto baseado no Firefox, com ADM (Advanced Download Manager) e captura de mídia integrados. O objetivo do Clint Gecko é ser o seu navegador completo definitivo, sem deixar de ser agradável de usar e altamente personalizável. A cada atualização, o Clint Gecko chega mais perto desse objetivo.\n\nO ecossistema Jhaiian oferece até 500 combinações de tema possíveis, para você deixar a navegação do seu jeito.\n\nA privacidade também é prioridade. O Clint Gecko vem configurado para recusar a telemetria do GeckoView e da Mozilla, impedindo que dados de telemetria sejam enviados à Mozilla por esses serviços. O próprio Clint não coleta seus dados pessoais, porque não tem back-end, ferramentas de análise nem servidores de coleta de dados. Tudo foi pensado para funcionar diretamente no seu dispositivo.</string>
+    <string name="about_description">O Clint Gecko é um navegador de código aberto baseado no Firefox, com ADM (Advanced Download Manager) e Media Capture integrados. O objetivo do Clint Gecko é ser o seu navegador tudo-em-um definitivo, mantendo-se agradável de usar e altamente personalizável. A cada atualização, o Clint Gecko fica mais perto desse objetivo.\n\nAté 500 combinações de temas possíveis permitem personalizar sua experiência de navegação do seu jeito.\n\nA privacidade também é prioridade. O Clint Gecko é configurado para recusar a telemetria do GeckoView e da Mozilla, impedindo o envio de dados de telemetria à Mozilla por esses serviços. Esta versão inclui o Firebase Analytics e o Firebase Crashlytics para estatísticas de uso anônimas e relatórios de falhas; eles nunca recebem seu histórico de navegação, as páginas que você visita ou suas buscas. Veja a política de privacidade para mais detalhes.</string>
     <string name="about_version_info">Versão: %1$s (build %2$d)\nArquitetura do dispositivo: %3$s</string>
     <string name="about_license_text">O código-fonte deste projeto está licenciado sob a GNU General Public License v3.0 (GPLv3).\n\nOs nomes \"Clint\" e \"Clint Gecko\", o logotipo, as capturas de tela e todos os elementos de marca relacionados são marcas registradas ou ativos de propriedade do autor e não são licenciados sob a GPL. O uso desses elementos exige permissão expressa do autor.</string>
     <string name="about_license_link_label">Ver licença GPL v3.0 ↗</string>
@@ -712,13 +712,6 @@
     <string name="about_section_contact">CONTATO</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">COLABORADORES</string>
-    <string name="about_section_more_apps">MAIS APPS DO DESENVOLVEDOR</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Player de música local de código aberto, com letras sincronizadas e temas personalizáveis.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Reprodutor de vídeo para Android feito em Rust, com interpolação de movimento.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Navegador leve com ADM, bloqueio de anúncios, captura de mídia e suporte a vários perfis.</string>
     <string name="about_contributors_text">Veja a lista completa de pessoas que contribuíram com o Clint.</string>
     <string name="about_contributors_link">Contributors.md ↗</string>
     <string name="about_section_libraries">BIBLIOTECAS USADAS</string>
@@ -755,7 +748,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 ↗</string>
     <string name="about_library_colorpicker_usage">Faz funcionar a roda de cores HSV e o controle de brilho do seletor de cores personalizado.</string>
-    <string name="about_linktree_url">jhaiian ↗</string>
     <string name="open_in_app_dialog_title">Abrir no app?</string>
     <string name="open_in_app_dialog_message">%1$s quer abrir %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Ficar aqui</string>

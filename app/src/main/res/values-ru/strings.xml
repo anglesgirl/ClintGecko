@@ -398,7 +398,7 @@
     <string name="about_section_license">ЛИЦЕНЗИЯ</string>
     <string name="about_section_repository">ИСХОДНЫЙ КОД</string>
     <string name="about_created_by">Создано</string>
-    <string name="about_description">Clint Gecko — это браузер с открытым исходным кодом на основе Firefox со встроенным ADM (расширенным менеджером загрузок) и функцией захвата медиа. Цель Clint Gecko — стать вашим универсальным браузером «всё в одном», который остаётся удобным и гибко настраиваемым. С каждым обновлением Clint Gecko всё ближе к этой цели.\n\nЭкосистема Jhaiian предлагает до 500 возможных сочетаний тем, чтобы вы могли настроить браузер под себя.\n\nКонфиденциальность — тоже приоритет. Clint Gecko настроен так, чтобы отключить телеметрию GeckoView и Mozilla, поэтому через эти сервисы данные телеметрии в Mozilla не отправляются. Сам Clint не собирает ваши личные данные: у него нет серверной части, аналитики и серверов для сбора данных. Всё рассчитано на работу прямо на вашем устройстве.</string>
+    <string name="about_description">Clint Gecko — браузер с открытым исходным кодом на базе Firefox со встроенными ADM (Advanced Download Manager) и Media Capture. Цель Clint Gecko — стать вашим универсальным браузером «всё в одном», оставаясь удобным и гибко настраиваемым. С каждым обновлением Clint Gecko становится ближе к этой цели.\n\nДо 500 возможных комбинаций тем позволяют настроить браузер под ваш вкус.\n\nКонфиденциальность тоже в приоритете. Clint Gecko настроен на отказ от телеметрии GeckoView и Mozilla, поэтому данные телеметрии не отправляются в Mozilla через эти сервисы. Эта сборка включает Firebase Analytics и Firebase Crashlytics для анонимной статистики использования и отчётов о сбоях; они никогда не получают вашу историю просмотров, посещаемые страницы или поисковые запросы. Подробнее см. политику конфиденциальности.</string>
     <string name="about_version_info">Версия: %1$s (сборка %2$d)\nАрхитектура устройства: %3$s</string>
     <string name="about_license_text">Исходный код этого проекта распространяется по лицензии GNU General Public License v3.0 (GPLv3).\n\nНазвания \"Clint\" и \"Clint Gecko\", логотип, скриншоты и все связанные фирменные материалы являются товарными знаками или собственностью автора и не подпадают под лицензию GPL. Использование этих материалов требует явного разрешения автора.</string>
     <string name="about_license_link_label">Просмотреть лицензию GPL v3.0 \u2197</string>
@@ -725,13 +725,6 @@
     <string name="about_section_contact">КОНТАКТЫ</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">УЧАСТНИКИ</string>
-    <string name="about_section_more_apps">ДРУГИЕ ПРИЛОЖЕНИЯ РАЗРАБОТЧИКА</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Локальный музыкальный плеер с открытым исходным кодом, синхронизированными текстами песен и настраиваемыми темами.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Видеоплеер для Android на Rust с интерполяцией движения.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Лёгкий браузер с ADM, блокировкой рекламы, захватом медиа и поддержкой нескольких профилей.</string>
     <string name="about_contributors_text">Посмотреть полный список людей, внёсших вклад в Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">ИСПОЛЬЗУЕМЫЕ БИБЛИОТЕКИ</string>
@@ -768,7 +761,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">Обеспечивает цветовой круг HSV и ползунок яркости в пользовательском выборе цвета.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">Открыть в приложении?</string>
     <string name="open_in_app_dialog_message">%1$s хочет открыть %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Остаться здесь</string>

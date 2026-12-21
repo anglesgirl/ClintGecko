@@ -412,7 +412,7 @@
     <string name="about_section_license">الترخيص</string>
     <string name="about_section_repository">الشيفرة المصدرية</string>
     <string name="about_created_by">من إنشاء</string>
-    <string name="about_description">Clint Gecko متصفح مفتوح المصدر مبني على Firefox، ويضم مدير تنزيلات متقدمًا (ADM) وميزة التقاط الوسائط (Media Capture). هدف Clint Gecko أن يكون متصفحك الشامل الأمثل، مع بقائه ممتعًا في الاستخدام وقابلًا للتخصيص بدرجة عالية. ومع كل تحديث يقترب Clint Gecko أكثر من هذا الهدف.\n\nيوفّر نظام Jhaiian ما يصل إلى 500 تركيبة محتملة للمظهر، لتخصص تجربة التصفح بما يناسبك.\n\nوالخصوصية أولوية كذلك. تم إعداد Clint Gecko لإيقاف القياس عن بُعد الخاص بـ GeckoView وMozilla، فلا تُرسل بيانات القياس عن بُعد إلى Mozilla عبر هاتين الخدمتين. أما Clint نفسه فلا يجمع بياناتك الشخصية لأنه لا يملك خوادم خلفية ولا خوادم تحليلات ولا خوادم لجمع البيانات. كل شيء مصمم ليعمل مباشرةً على جهازك.</string>
+    <string name="about_description">Clint Gecko هو متصفح مفتوح المصدر يعتمد على Firefox مع ADM (Advanced Download Manager) وMedia Capture مدمجين. هدف Clint Gecko هو أن يكون متصفحك الشامل الأمثل مع بقائه ممتعًا في الاستخدام وقابلًا للتخصيص بدرجة عالية. مع كل تحديث، يقترب Clint Gecko أكثر من هذا الهدف.\n\nما يصل إلى 500 تركيبة ممكنة من السمات تتيح لك تخصيص تجربة التصفح حسب ذوقك.\n\nالخصوصية أولوية أيضًا. تم تكوين Clint Gecko لإلغاء الاشتراك في قياس GeckoView وMozilla عن بُعد، مما يمنع إرسال بيانات القياس عن بُعد إلى Mozilla عبر تلك الخدمات. يتضمن هذا الإصدار Firebase Analytics وFirebase Crashlytics لإحصاءات الاستخدام المجهولة وتقارير الأعطال؛ ولا يتلقيان أبدًا سجل التصفح أو الصفحات التي تزورها أو عمليات البحث الخاصة بك. راجع سياسة الخصوصية لمزيد من التفاصيل.</string>
     <string name="about_version_info">الإصدار: %1$s (الإنشاء %2$d)\nبنية الجهاز: %3$s</string>
     <string name="about_license_text">الشيفرة المصدرية لهذا المشروع مرخّصة بموجب رخصة جنو العمومية الإصدار 3.0 (GPLv3).\n\nإن الاسمين \"Clint\" و\"Clint Gecko\" والشعار ولقطات الشاشة وجميع الأصول التجارية ذات الصلة علامات تجارية أو أصول مملوكة للمؤلف، وهي غير مرخّصة بموجب GPL. يتطلب استخدام هذه الأصول إذنًا صريحًا من المؤلف.</string>
     <string name="about_license_link_label">عرض رخصة GPL v3.0 ↗</string>
@@ -739,13 +739,6 @@
     <string name="about_section_contact">التواصل</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">المساهمون</string>
-    <string name="about_section_more_apps">المزيد من التطبيقات من المطوّر</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">مشغّل موسيقى محلي مفتوح المصدر مع كلمات أغانٍ متزامنة وسمات قابلة للتخصيص.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">مشغّل فيديو لأندرويد مبني بلغة Rust، ويتميز بالاستيفاء الحركي.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">متصفح خفيف مع ADM وحظر الإعلانات والتقاط الوسائط ودعم الملفات الشخصية المتعددة.</string>
     <string name="about_contributors_text">اطّلع على القائمة الكاملة للأشخاص الذين ساهموا في Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">المكتبات المستخدمة</string>
@@ -782,7 +775,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">يشغّل عجلة الألوان HSV ومنزلق السطوع في منتقي الألوان المخصص.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">فتح في التطبيق؟</string>
     <string name="open_in_app_dialog_message">يريد %1$s فتح %2$s.</string>
     <string name="open_in_app_dialog_stay_here">البقاء هنا</string>

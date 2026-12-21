@@ -1,6 +1,5 @@
 package com.jhaiian.clint.settings.about
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import com.jhaiian.clint.settings.common.SettingsScreenScaffold
 import com.jhaiian.clint.ui.theme.ClintColors
 import com.jhaiian.clint.ui.theme.LocalClintColors
 
-private const val AUTHOR_URL = "https://linktr.ee/jhaiian"
 private const val GITHUB_URL = "https://github.com/anglesgirl/ClintGecko"
 private const val KEEP_ANDROID_OPEN_URL = "https://keepandroidopen.org"
 private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
@@ -38,9 +36,6 @@ private const val APACHE_2_LICENSE_URL = "https://www.apache.org/licenses/LICENS
 private const val GECKOVIEW_URL = "https://mozilla.github.io/geckoview/"
 private const val MPL_2_LICENSE_URL = "https://www.mozilla.org/MPL/2.0/"
 private const val MARKWON_URL = "https://github.com/noties/Markwon"
-private const val KATE_URL = "https://github.com/jhaiian/Kate"
-private const val LUCKY_URL = "https://github.com/jhaiian/Lucky"
-private const val CLINT_BROWSER_URL = "https://github.com/jhaiian/ClintBrowser"
 private const val ANDROIDX_URL = "https://developer.android.com/jetpack/androidx"
 private const val MATERIAL_URL = "https://github.com/material-components/material-components-android"
 private const val OKHTTP_URL = "https://github.com/square/okhttp"
@@ -52,14 +47,6 @@ private const val BOUNCYCASTLE_URL = "https://www.bouncycastle.org"
 private const val BOUNCYCASTLE_LICENSE_URL = "https://www.bouncycastle.org/licence.html"
 private const val MEDIA3_URL = "https://developer.android.com/guide/topics/media/media3"
 private const val COLORPICKER_URL = "https://github.com/skydoves/colorpicker-compose"
-
-private class MoreApp(@StringRes val name: Int, @StringRes val summary: Int, val url: String)
-
-private val MoreApps = listOf(
-    MoreApp(R.string.about_app_kate, R.string.about_app_kate_summary, KATE_URL),
-    MoreApp(R.string.about_app_lucky, R.string.about_app_lucky_summary, LUCKY_URL),
-    MoreApp(R.string.about_app_clint_browser, R.string.about_app_clint_browser_summary, CLINT_BROWSER_URL)
-)
 
 @Composable
 private fun AboutCard(label: String, colors: ClintColors, content: @Composable () -> Unit) {
@@ -196,7 +183,11 @@ fun AboutScreen(
         AboutCard(stringResource(R.string.about_section_about), colors) {
             Text(stringResource(R.string.about_description), color = colors.onSurface, fontSize = 14.sp, lineHeight = 21.sp)
             AboutThinDivider(colors.surfaceVariant)
-            AboutLinkRow(stringResource(R.string.about_created_by), stringResource(R.string.about_linktree_url), colors, { onLinkClick(AUTHOR_URL) })
+            Text(
+                stringResource(R.string.about_created_by) + " jhaiian",
+                color = colors.secondaryText,
+                fontSize = 13.sp
+            )
         }
 
         AboutCard(stringResource(AboutSettings.VERSION.title), colors) {
@@ -256,18 +247,6 @@ fun AboutScreen(
             AboutLinkRow(stringResource(R.string.about_contact_email_label), "github.com/anglesgirl/ClintGecko/issues", colors, { onLinkClick(ISSUES_URL) })
         }
 
-        AboutCard(stringResource(R.string.about_section_more_apps), colors) {
-            MoreApps.forEachIndexed { index, app ->
-                if (index > 0) AboutThinDivider(colors.surfaceVariant)
-                AboutStandaloneLink(stringResource(app.name), colors) { onLinkClick(app.url) }
-                Text(
-                    stringResource(app.summary),
-                    color = colors.secondaryText,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
-                )
-            }
-        }
 
         AboutCard(stringResource(R.string.about_section_contributors), colors) {
             Text(

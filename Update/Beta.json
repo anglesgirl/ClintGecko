@@ -1,8 +1,8 @@
 {
-  "version": "1.1.9",
-  "changelog": "# Clint Gecko v1.1.9\n\n- LIBVIO 播放黑屏/全屏玻璃遮罩修复：剥除播放器覆盖层。",
+  "version": "1.1.10",
+  "changelog": "# Clint Gecko v1.1.10\n\n- 关于页清理：介绍与隐私政策对齐（Firebase 匿名统计/崩溃报告），移除上游作者链接与更多应用推广。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.9/ClintGecko-v1.1.9-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.10/ClintGecko-v1.1.10-arm64-v8a.apk"
   },
-  "versionCode": 21
+  "versionCode": 22
 }

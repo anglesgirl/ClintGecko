@@ -377,7 +377,7 @@
     <string name="about_section_license">GIẤY PHÉP</string>
     <string name="about_section_repository">MÃ NGUỒN</string>
     <string name="about_created_by">Tạo bởi</string>
-    <string name="about_description">Clint Gecko là trình duyệt mã nguồn mở dựa trên Firefox, tích hợp sẵn ADM (Advanced Download Manager – Trình quản lý tải xuống nâng cao) và Media Capture (Thu thập phương tiện). Mục tiêu của Clint Gecko là trở thành trình duyệt đa năng tốt nhất dành cho bạn, đồng thời vẫn dễ chịu khi sử dụng và có khả năng tùy biến cao. Sau mỗi bản cập nhật, Clint Gecko lại tiến gần hơn đến mục tiêu đó.\n\nHệ sinh thái Jhaiian mang đến tới 500 tổ hợp giao diện, cho phép bạn cá nhân hóa trải nghiệm duyệt web theo đúng ý mình.\n\nQuyền riêng tư cũng là một ưu tiên. Clint Gecko được cấu hình để từ chối gửi dữ liệu đo từ xa của GeckoView và Mozilla, nên không có dữ liệu đo từ xa nào được gửi đến Mozilla qua các dịch vụ đó. Bản thân Clint không thu thập dữ liệu cá nhân của bạn vì không có máy chủ backend, phân tích hay thu thập dữ liệu. Mọi thứ đều được thiết kế để hoạt động trực tiếp trên thiết bị của bạn.</string>
+    <string name="about_description">Clint Gecko là trình duyệt mã nguồn mở dựa trên Firefox, tích hợp sẵn ADM (Advanced Download Manager) và Media Capture. Mục tiêu của Clint Gecko là trở thành trình duyệt tất cả trong một tối ưu của bạn mà vẫn dễ dùng và tùy biến cao. Với mỗi bản cập nhật, Clint Gecko lại tiến gần hơn tới mục tiêu đó.\n\nTối đa 500 tổ hợp chủ đề khả thi cho phép bạn cá nhân hóa trải nghiệm duyệt web theo sở thích.\n\nQuyền riêng tư cũng là ưu tiên. Clint Gecko được cấu hình để từ chối dữ liệu đo lường của GeckoView và Mozilla, ngăn việc gửi dữ liệu đo lường tới Mozilla qua các dịch vụ đó. Bản dựng này bao gồm Firebase Analytics và Firebase Crashlytics cho thống kê sử dụng ẩn danh và báo cáo sự cố; chúng không bao giờ nhận lịch sử duyệt web, các trang bạn truy cập hay nội dung tìm kiếm của bạn. Xem chính sách quyền riêng tư để biết chi tiết.</string>
     <string name="about_version_info">Phiên bản: %1$s (bản dựng %2$d)\nKiến trúc thiết bị: %3$s</string>
     <string name="about_license_text">Mã nguồn của dự án này được cấp phép theo Giấy phép Công cộng GNU phiên bản 3.0 (GPLv3).\n\nTên \"Clint\" và \"Clint Gecko\", logo, ảnh chụp màn hình và mọi tài sản thương hiệu liên quan là nhãn hiệu hoặc tài sản độc quyền của tác giả và không được cấp phép theo GPL. Việc sử dụng các tài sản này cần có sự cho phép rõ ràng từ tác giả.</string>
     <string name="about_license_link_label">Xem giấy phép GPL v3.0 ↗</string>
@@ -704,13 +704,6 @@
     <string name="about_section_contact">LIÊN HỆ</string>
     <string name="about_contact_email">jhaiian@proton.me</string>
     <string name="about_section_contributors">NGƯỜI ĐÓNG GÓP</string>
-    <string name="about_section_more_apps">THÊM ỨNG DỤNG CỦA NHÀ PHÁT TRIỂN</string>
-    <string name="about_app_kate">Kate</string>
-    <string name="about_app_kate_summary">Trình phát nhạc cục bộ mã nguồn mở với lời bài hát đồng bộ và chủ đề tùy chỉnh.</string>
-    <string name="about_app_lucky">Lucky</string>
-    <string name="about_app_lucky_summary">Trình phát video Android được xây dựng bằng Rust, có nội suy chuyển động.</string>
-    <string name="about_app_clint_browser">Clint Browser</string>
-    <string name="about_app_clint_browser_summary">Trình duyệt nhẹ với ADM, chặn quảng cáo, thu thập phương tiện và hỗ trợ nhiều hồ sơ.</string>
     <string name="about_contributors_text">Xem danh sách đầy đủ những người đã đóng góp cho Clint.</string>
     <string name="about_contributors_link">Contributors.md \u2197</string>
     <string name="about_section_libraries">THƯ VIỆN ĐƯỢC SỬ DỤNG</string>
@@ -747,7 +740,6 @@
     <string name="about_library_colorpicker_label">ColorPicker Compose</string>
     <string name="about_library_colorpicker_license">Apache License 2.0 \u2197</string>
     <string name="about_library_colorpicker_usage">Vận hành bánh xe màu HSV và thanh trượt độ sáng trong bộ chọn màu tùy chỉnh.</string>
-    <string name="about_linktree_url">jhaiian \u2197</string>
     <string name="open_in_app_dialog_title">Mở trong ứng dụng?</string>
     <string name="open_in_app_dialog_message">%1$s muốn mở %2$s.</string>
     <string name="open_in_app_dialog_stay_here">Ở lại đây</string>
