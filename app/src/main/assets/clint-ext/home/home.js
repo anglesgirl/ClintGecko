@@ -1633,6 +1633,59 @@
   });
   document.getElementById("search-close-results").addEventListener("click", closeResults);
 
+  // 剧集推荐 (movie page): latest 国产剧 from a collection API
+  // (t=13), click fills the box and runs unified search. Tries a
+  // few vod sources in turn; failure just hides the section.
+  async function loadRecommendations() {
+    const grid = document.getElementById("recommend-grid");
+    if (!grid || mode !== "movie") return;
+    const apis = movieSites.filter(site => site.kind === "vod").slice(0, 4);
+    for (const site of apis) {
+      try {
+        const sep = site.api.includes("?") ? "&" : "?";
+        const resp = await fetch(`${site.api}${sep}ac=videolist&t=13&pg=1`,
+          { signal: AbortSignal.timeout(8000) });
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const list = (data.list || []).filter(item => item.vod_name).slice(0, 9);
+        if (!list.length) continue;
+        grid.textContent = "";
+        list.forEach(item => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "recommend-card";
+          if (item.vod_pic) {
+            const img = document.createElement("img");
+            img.src = item.vod_pic;
+            img.alt = "";
+            img.loading = "lazy";
+            img.referrerPolicy = "no-referrer";
+            card.appendChild(img);
+          }
+          const name = document.createElement("span");
+          name.className = "recommend-name";
+          name.textContent = item.vod_name;
+          card.appendChild(name);
+          if (item.vod_remarks) {
+            const remarks = document.createElement("span");
+            remarks.className = "recommend-remarks";
+            remarks.textContent = item.vod_remarks;
+            card.appendChild(remarks);
+          }
+          card.addEventListener("click", () => {
+            input.value = item.vod_name;
+            searchAll(item.vod_name);
+          });
+          grid.appendChild(card);
+        });
+        return;
+      } catch (_) { /* try next source */ }
+    }
+    const section = document.getElementById("movie-recommend");
+    if (section) section.hidden = true;
+  }
+  loadRecommendations();
+
   document.getElementById("unified-search").addEventListener("click", () => {
     const query = currentQuery();
     if (query !== null) searchAll(query);

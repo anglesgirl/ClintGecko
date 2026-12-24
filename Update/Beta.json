@@ -1,8 +1,8 @@
 {
-  "version": "1.1.10",
-  "changelog": "# Clint Gecko v1.1.10\n\n- 关于页清理：介绍与隐私政策对齐（Firebase 匿名统计/崩溃报告），移除上游作者链接与更多应用推广。",
+  "version": "1.1.11",
+  "changelog": "# Clint Gecko v1.1.11\n\n- 电影页直达网站增加华视界、LIBVIO。\n- 电影页新增剧集推荐，点击自动搜索。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.10/ClintGecko-v1.1.10-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.11/ClintGecko-v1.1.11-arm64-v8a.apk"
   },
-  "versionCode": 22
+  "versionCode": 23
 }

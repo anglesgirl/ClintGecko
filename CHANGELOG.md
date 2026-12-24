@@ -4,6 +4,10 @@ All notable changes to Clint Gecko are documented here.
 
 ---
 
+# v1.1.11
+
+- 电影页直达网站增加华视界、LIBVIO；新增剧集推荐，点击自动搜索。
+
 # v1.1.10
 
 - About page cleanup: description aligned with the privacy policy (Firebase anonymous usage statistics and crash reports), upstream author link and "more apps" promotion removed.
