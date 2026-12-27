@@ -92,7 +92,7 @@ jobs:
 
       - name: Build GitHub release APKs
         run: |
-          ./gradlew assembleGithubRelease
+          ./gradlew assembleClintGithubRelease
 
       - name: Rename APKs
         id: apks

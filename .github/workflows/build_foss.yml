@@ -54,7 +54,7 @@ jobs:
         run: printf '%s\n' "${{ secrets.LOCAL_PROPERTIES }}" > local.properties
 
       - name: Build FOSS Release APK
-        run: ./gradlew assembleFossRelease
+        run: ./gradlew assembleClintFossRelease
 
       - name: Upload FOSS APK
         uses: actions/upload-artifact@v7

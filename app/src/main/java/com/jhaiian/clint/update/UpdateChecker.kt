@@ -10,6 +10,7 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.jhaiian.clint.BuildConfig
 import com.jhaiian.clint.R
 import com.jhaiian.clint.ui.OverlayHostActivity
 import com.jhaiian.clint.ui.theme.ClintComposeTheme
@@ -29,10 +30,8 @@ import java.util.zip.ZipFile
 
 object UpdateChecker {
 
-    private const val STABLE_URL =
-        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/Stable.json"
-    private const val BETA_URL =
-        "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/Beta.json"
+    private val STABLE_URL = BuildConfig.UPDATE_STABLE_URL
+    private val BETA_URL = BuildConfig.UPDATE_BETA_URL
 
     private const val PREFS_NAME = "update_prefs"
     private const val KEY_SKIPPED_VERSION_CODE = "skipped_version_code"

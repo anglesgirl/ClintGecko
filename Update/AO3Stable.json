@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "changelog": "# AO3 阅读器 v1.0.0\n\n- AO3 专用版：直达、章节阅读模式、插图代理、上下章/Kudos/评论、进度记忆。",
+  "downloads": {
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/ao3-v1.0.0/AO3Reader-v1.0.0-arm64-v8a.apk"
+  },
+  "versionCode": 1
+}

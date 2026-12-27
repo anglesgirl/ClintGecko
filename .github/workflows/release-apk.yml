@@ -66,15 +66,14 @@ jobs:
           grep -q '^sdk.dir=' local.properties || printf 'sdk.dir=%s\n' "$ANDROID_HOME" >> local.properties
 
       - name: Build release APK
-        run: ./gradlew -PonlyAbi=arm64-v8a assembleGithubRelease
+        run: ./gradlew -PonlyAbi=arm64-v8a assembleClintGithubRelease assembleAo3GithubRelease
 
       - name: List generated APKs
         run: |
-          mapfile -t APKS < <(find app/build/outputs/apk/github/release -name '*.apk' -type f | sort)
+          mapfile -t APKS < <(find app/build/outputs/apk -path '*release*.apk' -type f | sort)
           printf '%s\n' "${APKS[@]}"
-          test "${#APKS[@]}" -eq 1
-          test "${APKS[0]}" = app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
-          stat -c '%n\t%s bytes' "${APKS[0]}"
+          test "${#APKS[@]}" -eq 2
+          stat -c '%n\t%s bytes' "${APKS[@]}"
 
       - name: Verify bundled signed uBlock XPI is inside the APK
         run: |
@@ -84,7 +83,10 @@ jobs:
           import json
           import zipfile
 
-          apk = "app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk"
+          import glob
+          apks = sorted(glob.glob("app/build/outputs/apk/**/release/*.apk", recursive=True))
+          apk = [a for a in apks if "clint" in a][0]
+          ao3_apk = [a for a in apks if "ao3" in a][0]
           expected_id = "uBlock0@raymondhill.net"
           expected_version = "1.75.0"
           expected_sha256 = "5b74415860456370644bd80f16125e865b0e6c356bb5dfcfb84069967eaa5287"
@@ -182,8 +184,10 @@ jobs:
               index_html = archive.read("assets/clint-ext/home/index.html").decode()
               if 'href="https://hanime1.me/"' in index_html or 'href="https://www.iwara.tv/"' in index_html:
                   raise SystemExit("里番 site links must live on anime.html, not AV home")
-              if "assets/clint-ext/home/ao3.html" not in archive.namelist():
-                  raise SystemExit("AO3 page must be its own page (ao3.html)")
+              if "assets/clint-ext/home/ao3.html" in archive.namelist():
+                  raise SystemExit("Clint must not ship AO3 page; AO3 is a separate app")
+              if "ao3.html" in index_html:
+                  raise SystemExit("Clint home must not link AO3 tab")
               runtime_js = archive.read("assets/JavaScript/clint_runtime.js").decode()
               for needle in ("ao3Extract", "wsrv.nl", "archiveofourown.org"):
                   if needle not in runtime_js:
@@ -233,13 +237,21 @@ jobs:
                   raise SystemExit(f"Seeded filter lists missing from XPI assets: {missing}")
               if not xpi.read("assets/ublock/filters.min.txt").strip():
                   raise SystemExit("Packaged local filter file is empty")
-          print("Verified official signed uBlock Origin 1.75.0 XPI in the ARM64 APK")
+          with zipfile.ZipFile(ao3_apk) as archive:
+              ao3_index = archive.read("assets/clint-ext/home/index.html").decode()
+              if "AO3 阅读器" not in ao3_index or "movie.html" in ao3_index or "anime.html" in ao3_index:
+                  raise SystemExit("AO3 app home must be AO3-only, no movie/anime tabs")
+              ao3_runtime = archive.read("assets/JavaScript/clint_runtime.js").decode()
+              for needle in ("ao3Extract", "wsrv.nl", "archiveofourown.org"):
+                  if needle not in ao3_runtime:
+                      raise SystemExit(f"AO3 reader wiring missing: {needle}")
+          print("Verified Clint (no AO3) + AO3 Reader (AO3-only) APKs")
           PY
 
       - name: Upload arm64 release APK
         uses: actions/upload-artifact@v7
         with:
-          name: ClintGecko-arm64-v8a
-          path: app/build/outputs/apk/github/release/app-github-arm64-v8a-release.apk
+          name: ClintGecko-and-AO3Reader-arm64-v8a
+          path: app/build/outputs/apk/**/release/*.apk
           if-no-files-found: warn
           retention-days: 30

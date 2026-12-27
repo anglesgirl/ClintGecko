@@ -7,7 +7,7 @@ plugins {
 
 // Firebase Analytics + Crashlytics: enabled only when app/google-services.json
 // (package com.anglesgirl.clintgecko) is present, so builds without it still work.
-if (file("google-services.json").exists()) {
+if (file("src/clint/google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
 }
@@ -46,8 +46,8 @@ android {
         applicationId = "com.anglesgirl.clintgecko"
         minSdk = 26
         targetSdk = 37
-        versionCode = 25
-        versionName = "1.1.13"
+        versionCode = 26
+        versionName = "1.1.14"
 
         externalNativeBuild {
             cmake {
@@ -90,9 +90,24 @@ android {
         includeInBundle = false
     }
 
-    flavorDimensions += "distribution"
+    flavorDimensions += listOf("app", "distribution")
 
     productFlavors {
+        create("clint") {
+            dimension = "app"
+            buildConfigField("boolean", "IS_AO3", "false")
+            buildConfigField("String", "UPDATE_STABLE_URL", "\"https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/Stable.json\"")
+            buildConfigField("String", "UPDATE_BETA_URL", "\"https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/Beta.json\"")
+        }
+        create("ao3") {
+            dimension = "app"
+            applicationId = "com.anglesgirl.ao3reader"
+            versionCode = 1
+            versionName = "1.0.0"
+            buildConfigField("boolean", "IS_AO3", "true")
+            buildConfigField("String", "UPDATE_STABLE_URL", "\"https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/AO3Stable.json\"")
+            buildConfigField("String", "UPDATE_BETA_URL", "\"https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/AO3Stable.json\"")
+        }
         create("github") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_FOSS", "false")
@@ -162,7 +177,7 @@ kotlin {
 }
 
 dependencies {
-    if (file("google-services.json").exists()) {
+    if (file("src/clint/google-services.json").exists()) {
         implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
         implementation("com.google.firebase:firebase-analytics")
         implementation("com.google.firebase:firebase-crashlytics")
