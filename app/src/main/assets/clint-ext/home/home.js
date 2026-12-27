@@ -118,10 +118,43 @@
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
   // api.php/provide/vod) return title/cover/episode m3u8 directly, no
   // HTML parsing, no verification wall. Domains rotate often, so the
-  // list is overridable without a rebuild via localStorage
-  // "clint-movie-sources-v1": [{"id":"lz","name":"量子","api":"https://…/api.php/provide/vod/"}]
-  // CSP connect-src in index.html must also cover any replacement host.
+  // source list and the direct site links are server-driven:
+  // Update/HomeCatalog.json on this branch is fetched (developer
+  // mirror first, GitHub raw as fallback), cached in localStorage,
+  // and revalidated at most once per 6h. When every fetch fails the
+  // built-in lists below are used, so the page keeps working offline.
+  // A manual override via localStorage "clint-movie-sources-v1"
+  // ([{"id":"lz","name":"量子","api":"https://…/api.php/provide/vod/"}])
+  // still wins over the server list for sources. New source hosts
+  // must also be allowed by CSP connect-src in the home HTML files.
   const MOVIE_SOURCES_KEY = "clint-movie-sources-v1";
+  const HOME_CATALOG_KEY = "clint-home-catalog-v1";
+  const HOME_CATALOG_URLS = [
+    "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/feat/home-catalog-server/Update/HomeCatalog.json",
+    "https://raw.githubusercontent.com/anglesgirl/ClintGecko/feat/home-catalog-server/Update/HomeCatalog.json"
+  ];
+  const HOME_CATALOG_TTL_MS = 6 * 60 * 60 * 1000;
+  const HOME_CATALOG_TIMEOUT_MS = 8000;
+  const HOME_CATALOG_MAX_BYTES = 256 * 1024;
+  // Built-in fallback for the movie-page direct site links, used
+  // until the server catalog arrives (and when it never does).
+  const DEFAULT_HOME_SITES = [
+    { name: "华人直播", url: "https://huaren.live/" },
+    { name: "LIBVIO", url: "https://www.libvio.io/" },
+    { name: "华视界", url: "https://huashijie.tv/" },
+    { name: "优视频", url: "https://www.uvod.tv/" },
+    { name: "农民影视", url: "https://www.nmys.cc/" },
+    { name: "66影视", url: "https://www.66ys.cc/" },
+    { name: "电影天堂", url: "https://www.dytt8.net/" },
+    { name: "欧乐影院", url: "https://www.olevod.com/" },
+    { name: "555电影", url: "https://www.555dy.tv/" },
+    { name: "独播库", url: "https://duboku.one/" },
+    { name: "电影港", url: "https://www.dygang.net/" },
+    { name: "新视觉影视", url: "https://www.xsxs.cc/" },
+    { name: "MiFun", url: "https://ios.mifun.org/" },
+    { name: "非凡影视", url: "https://www.ffzy.tv/" },
+    { name: "最大影视", url: "https://www.zuidazy.me/" }
+  ];
   const DEFAULT_MOVIE_SOURCES = [
     { id: "lz", name: "量子", kind: "vod", host: "cj.lziapi.com", api: "https://cj.lziapi.com/api.php/provide/vod/" },
     { id: "bf", name: "暴风", kind: "vod", host: "bfzyapi.com", api: "https://bfzyapi.com/api.php/provide/vod/" },
@@ -151,52 +184,197 @@
     { id: "huashijie", name: "华视界", kind: "huashijie", host: "huashijie.tv", api: "https://huashijie.tv/api.php/search/index" },
     { id: "jyzy", name: "金鹰", kind: "vod", host: "jyzyapi.com", api: "https://jyzyapi.com/provide/vod/at/json/" },
     { id: "mdzy", name: "墨斗", kind: "vod", host: "www.mdzyapi.com", api: "https://www.mdzyapi.com/api.php/provide/vod/" },
-    { id: "xinlang", name: "新浪", kind: "vod", host: "api.xinlangapi.com", api: "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" }
+    { id: "xinlang", name: "新浪", kind: "vod", host: "api.xinlangapi.com", api: "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" },
+    // 极速 jszyapi verified 2026-12-27: keyword-filtered list with a
+    // jsm3u8 group in the detail payload (jsyun$$$jsm3u8).
+    { id: "jszy", name: "极速", kind: "vod", host: "jszyapi.com", api: "https://jszyapi.com/api.php/provide/vod/" }
   ];
 
-  function loadMovieSources() {
-    try {
-      const raw = localStorage.getItem(MOVIE_SOURCES_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          const valid = parsed.filter(entry => entry &&
-            typeof entry.id === "string" && /^[a-z0-9_-]{1,32}$/i.test(entry.id) &&
-            typeof entry.name === "string" && entry.name.trim() &&
-            typeof entry.api === "string" && /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(entry.api))
-            .map(entry => ({
-              id: entry.id,
-              name: entry.name.slice(0, 32),
-              kind: ["huaren", "huashijie"].includes(entry.kind) ? entry.kind : "vod",
-              host: new URL(entry.api).hostname.toLowerCase(),
-              api: entry.api
-            }));
-          if (valid.length > 0) {
-            // v1.1.8: 最大 zuidazy wd does not filter; swap stored
-            // entry for 新浪 so existing installs get the fix too.
-            let migrated = false;
-            const swapped = valid.map(entry => {
-              if (entry.host === "zuidazy.me") {
-                migrated = true;
-                return { id: "xinlang", name: "新浪", kind: "vod",
-                  host: "api.xinlangapi.com",
-                  api: "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" };
-              }
-              return entry;
-            }).filter((entry, i, arr) =>
-              arr.findIndex(e => e.id === entry.id) === i);
-            if (migrated) {
-              try { localStorage.setItem(MOVIE_SOURCES_KEY, JSON.stringify(swapped)); } catch (_) {}
-            }
-            return swapped;
-          }
-        }
+  function sanitizeCatalogSources(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const valid = [];
+    for (const entry of list) {
+      if (!entry || typeof entry.id !== "string" ||
+          !/^[a-z0-9_-]{1,32}$/i.test(entry.id) ||
+          typeof entry.name !== "string" || !entry.name.trim() ||
+          typeof entry.api !== "string" ||
+          !/^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(entry.api)) {
+        continue;
       }
-    } catch (_) {}
-    return DEFAULT_MOVIE_SOURCES;
+      const id = entry.id.toLowerCase();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      let host = "";
+      try { host = new URL(entry.api).hostname.toLowerCase(); } catch (_) { continue; }
+      if (!host) continue;
+      valid.push({
+        id,
+        name: entry.name.trim().slice(0, 32),
+        kind: ["huaren", "huashijie"].includes(entry.kind) ? entry.kind : "vod",
+        host,
+        api: entry.api
+      });
+    }
+    return valid;
   }
 
-  const movieSites = loadMovieSources().concat([LIBVIO_SITE]);
+  function sanitizeCatalogSites(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const valid = [];
+    for (const entry of list) {
+      if (!entry || typeof entry.name !== "string" || !entry.name.trim() ||
+          typeof entry.url !== "string") {
+        continue;
+      }
+      let parsed;
+      try { parsed = new URL(entry.url); } catch (_) { continue; }
+      if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password ||
+          (parsed.protocol === "https:" && parsed.port && parsed.port !== "443") ||
+          (parsed.protocol === "http:" && parsed.port && parsed.port !== "80")) {
+        continue;
+      }
+      const name = entry.name.trim().slice(0, 32);
+      const url = parsed.href;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      valid.push({ name, url });
+    }
+    return valid.slice(0, 60);
+  }
+
+  function migrateMovieSources(valid) {
+    // v1.1.8: 最大 zuidazy wd does not filter; swap stored entry for
+    // 新浪 so existing installs get the fix too.
+    let migrated = false;
+    const swapped = valid.map(entry => {
+      if (entry.host === "zuidazy.me") {
+        migrated = true;
+        return { id: "xinlang", name: "新浪", kind: "vod",
+          host: "api.xinlangapi.com",
+          api: "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" };
+      }
+      return entry;
+    }).filter((entry, i, arr) => arr.findIndex(e => e.id === entry.id) === i);
+    return { swapped, migrated };
+  }
+
+  function loadCachedCatalog() {
+    try {
+      const raw = localStorage.getItem(HOME_CATALOG_KEY);
+      if (!raw) return null;
+      const cached = JSON.parse(raw);
+      if (!cached || typeof cached !== "object") return null;
+      const sites = sanitizeCatalogSites(cached.sites);
+      const sources = sanitizeCatalogSources(cached.sources);
+      if (sites.length === 0 && sources.length === 0) return null;
+      return {
+        version: Number.isFinite(Number(cached.version)) ? Number(cached.version) : 0,
+        fetchedAt: Number.isFinite(Number(cached.fetchedAt)) ? Number(cached.fetchedAt) : 0,
+        sites: sites.length > 0 ? sites : null,
+        sources: sources.length > 0 ? sources : null
+      };
+    } catch (_) { return null; }
+  }
+
+  function saveCachedCatalog(catalog) {
+    try {
+      localStorage.setItem(HOME_CATALOG_KEY, JSON.stringify(catalog));
+    } catch (_) {}
+  }
+
+  function loadManualMovieSources() {
+    try {
+      const raw = localStorage.getItem(MOVIE_SOURCES_KEY);
+      if (!raw) return null;
+      const valid = sanitizeCatalogSources(JSON.parse(raw));
+      if (valid.length === 0) return null;
+      const { swapped, migrated } = migrateMovieSources(valid);
+      if (migrated) {
+        try { localStorage.setItem(MOVIE_SOURCES_KEY, JSON.stringify(swapped)); } catch (_) {}
+      }
+      return swapped.length > 0 ? swapped : null;
+    } catch (_) {}
+    return null;
+  }
+
+  // Priority: manual localStorage override > cached server catalog >
+  // built-in defaults. The cache is only replaced by a successfully
+  // fetched, sanitized catalog with a not-older version, so a bad or
+  // stale response can never shrink the working list.
+  let cachedCatalog = loadCachedCatalog();
+  const manualSources = loadManualMovieSources();
+  let movieSources = manualSources ||
+    (cachedCatalog && cachedCatalog.sources) || DEFAULT_MOVIE_SOURCES;
+  let homeSites = (cachedCatalog && cachedCatalog.sites) || DEFAULT_HOME_SITES;
+
+  function applyCatalog(catalog) {
+    if (!catalog) return;
+    if (catalog.sites && catalog.sites.length > 0) {
+      homeSites = catalog.sites;
+      renderHomeSites();
+    }
+    if (!manualSources && catalog.sources && catalog.sources.length > 0) {
+      const idsChanged = catalog.sources.map(s => s.id).join(",") !==
+        movieSources.map(s => s.id).join(",");
+      movieSources = catalog.sources;
+      if (idsChanged) {
+        movieSites = movieSources.concat([LIBVIO_SITE]);
+        createSourceControls();
+      }
+    }
+  }
+
+  async function refreshHomeCatalog() {
+    if (cachedCatalog && Date.now() - cachedCatalog.fetchedAt < HOME_CATALOG_TTL_MS) return;
+    for (const url of HOME_CATALOG_URLS) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), HOME_CATALOG_TIMEOUT_MS);
+        let response;
+        try {
+          response = await fetch(url, { signal: controller.signal, cache: "no-store", credentials: "omit" });
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!response.ok) continue;
+        const body = await readResponseText(response, HOME_CATALOG_MAX_BYTES);
+        if (body.tooLarge) continue;
+        let payload;
+        try { payload = JSON.parse(body.text); } catch (_) { continue; }
+        const sites = sanitizeCatalogSites(payload && payload.sites);
+        const sources = sanitizeCatalogSources(payload && payload.sources);
+        if (sites.length === 0 && sources.length === 0) continue;
+        const version = Number.isFinite(Number(payload.version)) ? Number(payload.version) : 0;
+        if (cachedCatalog && version > 0 && version < cachedCatalog.version) continue;
+        cachedCatalog = {
+          version,
+          fetchedAt: Date.now(),
+          sites: sites.length > 0 ? sites : null,
+          sources: sources.length > 0 ? sources : null
+        };
+        saveCachedCatalog(cachedCatalog);
+        applyCatalog(cachedCatalog);
+        return;
+      } catch (_) { /* try the next mirror URL */ }
+    }
+  }
+
+  function renderHomeSites() {
+    const grid = document.getElementById("home-site-grid");
+    if (!grid) return;
+    const fragment = document.createDocumentFragment();
+    homeSites.forEach(site => {
+      const link = document.createElement("a");
+      link.href = site.url;
+      link.textContent = site.name;
+      fragment.append(link);
+    });
+    grid.replaceChildren(fragment);
+  }
+
+  let movieSites = movieSources.concat([LIBVIO_SITE]);
   let mode = ["movie", "anime"].includes(document.body.dataset.mode)
     ? document.body.dataset.mode : "av";
   function activeSites() {
@@ -1625,6 +1803,8 @@
   });
 
   createSourceControls();
+  renderHomeSites();
+  void refreshHomeCatalog();
   document.getElementById("search-select-all").addEventListener("click", () => {
     selectedCheckboxes().forEach(checkbox => { checkbox.checked = true; });
   });

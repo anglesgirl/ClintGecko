@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "note": "Server-driven home catalog for Clint Gecko. Edit sites/sources here and bump \"version\" to update installed clients without a new APK; clients fall back to their built-in lists when this file is unreachable. sites: direct links on the movie page. sources: collection APIs searched by the movie page (kind vod = MacCMS provide/vod JSON, huaren/huashijie = site-specific JSON). Hosts used by sources must also be allowed by the CSP connect-src in app/src/main/assets/clint-ext/home/*.html, otherwise a newly added source host will be blocked until the next client release.",
+  "sites": [
+    { "name": "华人直播", "url": "https://huaren.live/" },
+    { "name": "LIBVIO", "url": "https://www.libvio.io/" },
+    { "name": "华视界", "url": "https://huashijie.tv/" },
+    { "name": "优视频", "url": "https://www.uvod.tv/" },
+    { "name": "农民影视", "url": "https://www.nmys.cc/" },
+    { "name": "66影视", "url": "https://www.66ys.cc/" },
+    { "name": "电影天堂", "url": "https://www.dytt8.net/" },
+    { "name": "欧乐影院", "url": "https://www.olevod.com/" },
+    { "name": "555电影", "url": "https://www.555dy.tv/" },
+    { "name": "独播库", "url": "https://duboku.one/" },
+    { "name": "电影港", "url": "https://www.dygang.net/" },
+    { "name": "新视觉影视", "url": "https://www.xsxs.cc/" },
+    { "name": "MiFun", "url": "https://ios.mifun.org/" },
+    { "name": "非凡影视", "url": "https://www.ffzy.tv/" },
+    { "name": "最大影视", "url": "https://www.zuidazy.me/" }
+  ],
+  "sources": [
+    { "id": "lz", "name": "量子", "kind": "vod", "api": "https://cj.lziapi.com/api.php/provide/vod/" },
+    { "id": "bf", "name": "暴风", "kind": "vod", "api": "https://bfzyapi.com/api.php/provide/vod/" },
+    { "id": "ff", "name": "非凡", "kind": "vod", "api": "https://cj.ffzyapi.com/api.php/provide/vod/" },
+    { "id": "360zy", "name": "360zy", "kind": "vod", "api": "https://360zy.com/api.php/provide/vod/" },
+    { "id": "modu", "name": "魔都", "kind": "vod", "api": "http://caiji.moduapi.cc/api.php/provide/vod/" },
+    { "id": "ikun", "name": "ikun", "kind": "vod", "api": "http://ikunzyapi.com/api.php/provide/vod/" },
+    { "id": "ry", "name": "如意", "kind": "vod", "api": "https://ryzy1.tv/api.php/provide/vod/" },
+    { "id": "hongniu", "name": "红牛", "kind": "vod", "api": "https://hongniuzy2.com/api.php/provide/vod/" },
+    { "id": "uku", "name": "U酷", "kind": "vod", "api": "https://api.ukuapi88.com/api.php/provide/vod/" },
+    { "id": "bdzy", "name": "百度", "kind": "vod", "api": "https://api.apibdzy.com/api.php/provide/vod/" },
+    { "id": "hhzy", "name": "豪华", "kind": "vod", "api": "https://hhzyapi.com/api.php/provide/vod/" },
+    { "id": "guangsu", "name": "光速", "kind": "vod", "api": "https://api.guangsuapi.com/api.php/provide/vod/" },
+    { "id": "huya", "name": "虎牙", "kind": "vod", "api": "https://www.huyaapi.com/api.php/provide/vod/" },
+    { "id": "huaren", "name": "华人直播", "kind": "huaren", "api": "https://huaren.live/index.php/ajax/suggest" },
+    { "id": "huashijie", "name": "华视界", "kind": "huashijie", "api": "https://huashijie.tv/api.php/search/index" },
+    { "id": "jyzy", "name": "金鹰", "kind": "vod", "api": "https://jyzyapi.com/provide/vod/at/json/" },
+    { "id": "mdzy", "name": "墨斗", "kind": "vod", "api": "https://www.mdzyapi.com/api.php/provide/vod/" },
+    { "id": "xinlang", "name": "新浪", "kind": "vod", "api": "https://api.xinlangapi.com/xinlangapi.php/provide/vod/" },
+    { "id": "jszy", "name": "极速", "kind": "vod", "api": "https://jszyapi.com/api.php/provide/vod/" }
+  ]
+}
