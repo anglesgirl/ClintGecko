@@ -232,3 +232,8 @@ dependencies {
     implementation("androidx.compose.material3.adaptive:adaptive-navigation")
     implementation("androidx.activity:activity-compose:1.13.0")
 }
+
+// AO3 Reader has no Firebase app registered; google-services.json only
+// exists for the clint flavor (src/clint/), so skip its processing for ao3.
+tasks.matching { it.name.startsWith("processAo3") && it.name.endsWith("GoogleServices") }
+    .configureEach { enabled = false }
