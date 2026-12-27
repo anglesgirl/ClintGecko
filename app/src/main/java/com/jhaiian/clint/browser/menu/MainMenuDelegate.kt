@@ -335,37 +335,68 @@ private fun MainActivity.openReaderMode() {
             return@extractReaderContent
         }
         val title = json.optString("title", "")
-        val isDark = !ThemeMode.isLight(prefs[AppearancePrefs.THEME])
-        val html = readerModeHtml(content, isDark)
+        val isDark = prefs.getBoolean("reader_dark", !ThemeMode.isLight(prefs[AppearancePrefs.THEME]))
+        val fontSize = prefs.getInt("reader_font_size", 18).coerceIn(14, 26)
+        val workId = json.optString("workId", "")
+        val chapterId = json.optString("chapterId", "")
+        val readerKey = if (workId.isNotEmpty()) "ao3:$workId:$chapterId" else ""
+        val savedScroll = if (readerKey.isNotEmpty()) prefs.getInt("reader_progress_$readerKey", 0) else 0
+        val html = readerModeHtml(content, isDark, fontSize, savedScroll, json, pageUrl)
         runOnUiThread {
-            uiState.contentPreviewRequest = ContentPreviewRequest.forReaderMode(pageUrl, title, html)
+            uiState.contentPreviewRequest = ContentPreviewRequest.forReaderMode(pageUrl, title, html, readerKey)
         }
     }
 }
 
-private fun readerModeHtml(content: String, isDark: Boolean): String {
-    val bgColor = if (isDark) "#121212" else "#ffffff"
-    val textColor = if (isDark) "#e0e0e0" else "#1a1a1a"
-    val secondaryColor = if (isDark) "#aaaaaa" else "#555555"
-    val linkColor = if (isDark) "#90caf9" else "#1a73e8"
+private fun readerModeHtml(
+    content: String, isDark: Boolean, fontSize: Int, savedScroll: Int,
+    meta: JSONObject, pageUrl: String
+): String {
+    fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    val author = meta.optString("author", "")
+    val chapterTitle = meta.optString("chapterTitle", "")
+    val title = meta.optString("title", "")
+    fun navLink(url: String, label: String): String =
+        if (url.isNotEmpty()) "<a class=\"btn\" href=\"${esc(url)}\">$label</a>" else "<span class=\"btn off\">$label</span>"
+    val prev = navLink(meta.optString("prev", ""), "← 上一章")
+    val next = navLink(meta.optString("next", ""), "下一章 →")
+    val kudos = navLink(meta.optString("kudos", ""), "♥ Kudos")
+    val comments = navLink(meta.optString("comments", ""), "💬 评论")
+    val original = navLink(meta.optString("original", pageUrl), "原文")
+    val head = buildString {
+        if (title.isNotEmpty()) append("<h1>${esc(title)}</h1>")
+        if (author.isNotEmpty()) append("<p class=\"byline\">${esc(author)}</p>")
+        if (chapterTitle.isNotEmpty() && chapterTitle != title) append("<h2>${esc(chapterTitle)}</h2>")
+    }
+    val darkClass = if (isDark) "dark" else ""
     return """<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
+<html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.75;max-width:700px;margin:0 auto;padding:16px 20px 32px;background-color:$bgColor;color:$textColor;}
-h1,h2,h3,h4,h5,h6{font-family:-apple-system,sans-serif;line-height:1.3;color:$textColor;}
-a{color:$linkColor;}
-img{max-width:100%;height:auto;display:block;margin:12px auto;}
-pre,code{overflow-x:auto;font-size:14px;}
-blockquote{border-left:3px solid $secondaryColor;margin:0;padding:4px 16px;color:$secondaryColor;}
-figure{margin:12px 0;}
-figcaption{font-size:13px;color:$secondaryColor;text-align:center;margin-top:4px;}
-table{border-collapse:collapse;width:100%;}
-td,th{border:1px solid $secondaryColor;padding:6px 8px;}
-</style>
-</head>
-<body>$content</body>
-</html>"""
+:root{--bg:#ffffff;--fg:#1a1a1a;--mut:#555;--link:#1a73e8;--bar:#f2f2f2;--btn:#e8e8e8}
+body.dark{--bg:#121212;--fg:#e0e0e0;--mut:#aaa;--link:#90caf9;--bar:#1e1e1e;--btn:#2c2c2c}
+body{font-family:Georgia,'Noto Serif SC',serif;font-size:${fontSize}px;line-height:1.75;max-width:700px;margin:0 auto;padding:64px 20px 40px;background:var(--bg);color:var(--fg)}
+h1,h2,h3{font-family:-apple-system,sans-serif;line-height:1.3}
+a{color:var(--link)} img{max-width:100%;height:auto;display:block;margin:12px auto}
+pre,code{overflow-x:auto;font-size:14px} blockquote{border-left:3px solid var(--mut);margin:0;padding:4px 16px;color:var(--mut)}
+figure{margin:12px 0} figcaption{font-size:13px;color:var(--mut);text-align:center}
+table{border-collapse:collapse;width:100%} td,th{border:1px solid var(--mut);padding:6px 8px}
+.byline{color:var(--mut);font-family:-apple-system,sans-serif}
+#bar{position:fixed;top:0;left:0;right:0;z-index:9;display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px;background:var(--bar);font-family:-apple-system,sans-serif}
+.btn{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--btn);color:var(--fg);text-decoration:none;font-size:14px;border:0}
+.btn.off{opacity:.35} button.btn{cursor:pointer}
+#foot{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:32px;font-family:-apple-system,sans-serif}
+</style></head>
+<body class="$darkClass">
+<div id="bar"><button class="btn" onclick="chgFont(-1)">A-</button><button class="btn" onclick="chgFont(1)">A+</button><button class="btn" onclick="document.body.classList.toggle('dark');window.__readerDark=document.body.classList.contains('dark')">🌙/☀️</button>$prev$next$kudos$comments$original</div>
+$head
+$content
+<div id="foot">$prev$next$kudos$comments$original</div>
+<script>
+window.__readerFont=$fontSize; window.__readerDark=${if (isDark) "true" else "false"};
+function chgFont(d){window.__readerFont=Math.max(14,Math.min(26,window.__readerFont+d));document.body.style.fontSize=window.__readerFont+'px';}
+var __saved=$savedScroll;
+if(__saved>0){[50,300,800,1600].forEach(function(t){setTimeout(function(){if(window.scrollY<__saved-40)window.scrollTo(0,__saved);},t);});}
+</script>
+</body></html>"""
 }

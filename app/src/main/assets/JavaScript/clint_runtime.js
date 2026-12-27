@@ -635,6 +635,100 @@ function grabCollect(doc, out, seen, depth) {
   }
 }
 
+// ---- AO3 reader (A+B): dedicated extractor + wsrv.nl illustration rewrite ----
+function ao3Host() {
+  var h = "";
+  try { h = String(location.hostname || "").toLowerCase(); } catch (e) {}
+  return h === "archiveofourown.org" || h.endsWith(".archiveofourown.org") ||
+    h === "archiveofourown.com" || h.endsWith(".archiveofourown.com") ||
+    h === "ofourown.org" || h.endsWith(".ofourown.org") || h === "ao3.org";
+}
+function ao3ProxyImg(u) {
+  try {
+    var abs = new URL(u, location.href);
+    if (!/^https?:$/.test(abs.protocol)) return u;
+    var h = abs.hostname.toLowerCase();
+    if (h === "wsrv.nl" || h.endsWith(".archiveofourown.org") || h === "archiveofourown.org") return abs.href;
+    return "https://wsrv.nl/?url=" + encodeURIComponent(abs.href);
+  } catch (e) { return u; }
+}
+function ao3RewriteImgs(root) {
+  try {
+    var imgs = (root || document).querySelectorAll("img");
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var src = img.getAttribute("src") || img.getAttribute("data-src") || "";
+      if (!src || src.indexOf("data:") === 0) continue;
+      var proxied = ao3ProxyImg(src);
+      if (proxied !== src) {
+        if (!img.getAttribute("data-clint-orig")) img.setAttribute("data-clint-orig", src);
+        img.removeAttribute("srcset"); img.removeAttribute("sizes");
+        img.setAttribute("src", proxied);
+        img.onerror = function () {
+          var o = this.getAttribute("data-clint-orig");
+          if (o && this.getAttribute("src") !== o) { this.onerror = null; this.setAttribute("src", o); }
+        };
+      }
+    }
+  } catch (e) {}
+}
+function ao3Extract() {
+  if (!ao3Host()) return null;
+  var nodes = document.querySelectorAll("#chapters .userstuff");
+  if (!nodes.length) nodes = document.querySelectorAll("#workskin .userstuff, .userstuff");
+  if (!nodes.length) return null;
+  var parts = [];
+  for (var i = 0; i < nodes.length; i++) {
+    var clone = nodes[i].cloneNode(true);
+    var junk = clone.querySelectorAll("script,style,form,iframe,noscript,.landmark");
+    for (var j = 0; j < junk.length; j++) junk[j].remove();
+    var chTitle = "";
+    var wrap = nodes[i].closest ? nodes[i].closest(".chapter") : null;
+    if (wrap) { var ct = wrap.querySelector(".title"); if (ct) chTitle = ct.textContent.trim(); }
+    if (chTitle && nodes.length > 1) parts.push("<h2>" + chTitle.replace(/</g, "&lt;") + "</h2>");
+    ao3RewriteImgs(clone);
+    parts.push(clone.innerHTML);
+  }
+  var content = parts.join("\n<hr>\n");
+  if (!content.replace(/<[^>]+>/g, "").trim() && content.indexOf("<img") < 0) return null;
+  function txt(sel) { var e = document.querySelector(sel); return e ? e.textContent.trim().replace(/\s+/g, " ") : ""; }
+  function linkByText(re) {
+    var as = document.querySelectorAll("a[href]");
+    for (var k = 0; k < as.length; k++) if (re.test(as[k].textContent.trim())) return as[k].href;
+    return "";
+  }
+  var prev = "", next = "";
+  var rp = document.querySelector('a[rel="prev"]'), rn = document.querySelector('a[rel="next"]');
+  if (rp) prev = rp.href; if (rn) next = rn.href;
+  if (!prev) prev = linkByText(/^(←\s*)?Previous Chapter/i);
+  if (!next) next = linkByText(/^Next Chapter/i);
+  var m = location.pathname.match(/\/works\/(\d+)(?:\/chapters\/(\d+))?/);
+  var workId = m ? m[1] : "", chapterId = m && m[2] ? m[2] : "";
+  var base = location.origin + "/works/" + workId;
+  return {
+    title: txt("h2.title.heading, .preface .title, h2.title") || document.title || "",
+    author: txt("h3.byline.heading, .byline"),
+    chapterTitle: txt("#chapters .chapter .title, .chapter .title.heading"),
+    content: content, ao3: true, workId: workId, chapterId: chapterId,
+    prev: prev, next: next,
+    kudos: workId ? (chapterId ? base + "/chapters/" + chapterId + "#kudos" : base + "#kudos") : location.href,
+    comments: workId ? (chapterId ? base + "/chapters/" + chapterId + "?show_comments=true#comments" : base + "?show_comments=true#comments") : location.href,
+    original: location.href
+  };
+}
+if (isTop && ao3Host()) {
+  var ao3Boot = function () {
+    ao3RewriteImgs(document);
+    try {
+      new MutationObserver(function () { ao3RewriteImgs(document); })
+        .observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ao3Boot);
+  else ao3Boot();
+}
+
+
 function onNative(m) {
   if (!m) return;
   if (m.k === "linkText") {
@@ -673,9 +767,14 @@ function onNative(m) {
   if (m.k === "reader") {
     var rout = "null";
     try {
-      var art = new Readability(document.cloneNode(true)).parse();
-      if (art && art.content) {
-        rout = JSON.stringify({ title: art.title || document.title || "", content: art.content });
+      var ao3 = ao3Extract();
+      if (ao3) {
+        rout = JSON.stringify(ao3);
+      } else {
+        var art = new Readability(document.cloneNode(true)).parse();
+        if (art && art.content) {
+          rout = JSON.stringify({ title: art.title || document.title || "", content: art.content });
+        }
       }
     } catch (e) {}
     if (m.id) post({ k: "evalRes", id: m.id, v: rout });

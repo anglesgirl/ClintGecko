@@ -182,6 +182,12 @@ jobs:
               index_html = archive.read("assets/clint-ext/home/index.html").decode()
               if 'href="https://hanime1.me/"' in index_html or 'href="https://www.iwara.tv/"' in index_html:
                   raise SystemExit("里番 site links must live on anime.html, not AV home")
+              if "assets/clint-ext/home/ao3.html" not in archive.namelist():
+                  raise SystemExit("AO3 page must be its own page (ao3.html)")
+              runtime_js = archive.read("assets/JavaScript/clint_runtime.js").decode()
+              for needle in ("ao3Extract", "wsrv.nl", "archiveofourown.org"):
+                  if needle not in runtime_js:
+                      raise SystemExit(f"AO3 reader wiring missing from clint_runtime.js: {needle}")
               movie_html = archive.read("assets/clint-ext/home/movie.html").decode()
               if "movie-detail" in movie_html:
                   raise SystemExit("movie.html must not stack detail/player under results; use play.html")

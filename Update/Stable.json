@@ -1,8 +1,8 @@
 {
-  "version": "1.1.12",
-  "changelog": "# Clint Gecko v1.1.12\n\n- 电影页直达网站扩充到 15 个，新增极速采集源。\n- 电影网站与采集源改为服务端清单驱动，更新无需发布新版 APK。",
+  "version": "1.1.13",
+  "changelog": "# Clint Gecko v1.1.13\n\n- 新增 AO3 页签与阅读模式：章节正文提取、插图走图片代理、上下章/Kudos/评论入口，字号、深浅色、阅读进度记忆。\n- 电影页直达网站扩充到 15 个，新增极速采集源，网站与采集源改为服务端清单驱动。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.12/ClintGecko-v1.1.12-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.13/ClintGecko-v1.1.13-arm64-v8a.apk"
   },
-  "versionCode": 24
+  "versionCode": 25
 }

@@ -78,13 +78,14 @@ data class ContentPreviewRequest(
     val isDesktop: Boolean = false,
     val isReaderMode: Boolean = false,
     val readerHtml: String = "",
-    val readerTitle: String = ""
+    val readerTitle: String = "",
+    val readerKey: String = ""
 ) {
     companion object {
         fun forImage(imageUrl: String) = ContentPreviewRequest(url = imageUrl, isPage = false)
         fun forPage(pageUrl: String, isDesktop: Boolean) = ContentPreviewRequest(url = pageUrl, isPage = true, isDesktop = isDesktop)
-        fun forReaderMode(pageUrl: String, pageTitle: String, html: String) =
-            ContentPreviewRequest(url = pageUrl, isPage = false, isReaderMode = true, readerHtml = html, readerTitle = pageTitle)
+        fun forReaderMode(pageUrl: String, pageTitle: String, html: String, readerKey: String = "") =
+            ContentPreviewRequest(url = pageUrl, isPage = false, isReaderMode = true, readerHtml = html, readerTitle = pageTitle, readerKey = readerKey)
     }
 }
 
@@ -102,6 +103,22 @@ internal fun ContentPreviewSheet(request: ContentPreviewRequest, activity: MainA
     var favicon by remember { mutableStateOf<Bitmap?>(null) }
     var webViewRef by remember { mutableStateOf<ClintWebView?>(null) }
     var webViewScrollY by remember { mutableIntStateOf(0) }
+    fun persistReaderPrefs() {
+        val wv = webViewRef ?: return
+        if (!request.isReaderMode) return
+        wv.evaluateJavascript("JSON.stringify({f:window.__readerFont||0,d:!!window.__readerDark})") { raw ->
+            runCatching {
+                val clean = raw?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"") ?: return@runCatching
+                val obj = org.json.JSONObject(clean)
+                val p = PreferenceManager.getDefaultSharedPreferences(context)
+                val e = p.edit()
+                val f = obj.optInt("f", 0)
+                if (f in 14..26) e.putInt("reader_font_size", f)
+                if (obj.has("d")) e.putBoolean("reader_dark", obj.optBoolean("d"))
+                e.apply()
+            }
+        }
+    }
 
     var nestedImageRequest by remember { mutableStateOf<ImageLongPressRequest?>(null) }
     var nestedPreviewLinkRequest by remember { mutableStateOf<PreviewLinkLongPressRequest?>(null) }
@@ -128,7 +145,7 @@ internal fun ContentPreviewSheet(request: ContentPreviewRequest, activity: MainA
     )
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { persistReaderPrefs(); onDismiss() },
         sheetState = sheetState,
         containerColor = Color.Transparent,
         dragHandle = {}
@@ -158,7 +175,7 @@ internal fun ContentPreviewSheet(request: ContentPreviewRequest, activity: MainA
                     }, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.link_open_in_new_tab), tint = colors.iconTint)
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = { persistReaderPrefs(); onDismiss() }, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_tab), tint = Color.White)
                     }
                 }
@@ -221,7 +238,7 @@ private fun PreviewWebView(
                     onWebViewCreated(wv)
 
                     wv.settings.apply {
-                        javaScriptEnabled = request.isPage
+                        javaScriptEnabled = request.isPage || request.isReaderMode
                         desktopMode = request.isDesktop
                         loadsImagesAutomatically = !disableImages
                         mediaPlaybackRequiresUserGesture = disableAutoplay
@@ -229,7 +246,12 @@ private fun PreviewWebView(
 
                     if (!request.isReaderMode) applyPreviewDarkMode(ctx, wv, systemDark)
 
-                    wv.scrollListener = { scrollY, _ -> onScrollYChanged(scrollY) }
+                    wv.scrollListener = { scrollY, _ ->
+                        onScrollYChanged(scrollY)
+                        if (request.isReaderMode && request.readerKey.isNotEmpty() && scrollY > 0) {
+                            prefs.edit().putInt("reader_progress_" + request.readerKey, scrollY).apply()
+                        }
+                    }
                     wv.touchObserver = { wv.parent?.requestDisallowInterceptTouchEvent(true) }
 
                     wv.webViewClient = ClintWebViewClient(
