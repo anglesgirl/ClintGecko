@@ -245,6 +245,18 @@ jobs:
               for needle in ("ao3Extract", "wsrv.nl", "archiveofourown.org"):
                   if needle not in ao3_runtime:
                       raise SystemExit(f"AO3 reader wiring missing: {needle}")
+              # AO3 app ships the same plugin stack as Clint (2026-12-27
+              # user: "那些插件都没有" — never ship AO3 without uBlock).
+              ao3_names = set(archive.namelist())
+              for needed in ("assets/ublock-origin.xpi",
+                             "assets/clint-default-config.json",
+                             "assets/clint-ext/home/ao3.js",
+                             "assets/clint-ext/home/ao3.css"):
+                  if needed not in ao3_names:
+                      raise SystemExit(f"AO3 APK missing {needed}")
+              for needle in ("继续阅读", "我的书库", "插件", "ao3.js"):
+                  if needle not in ao3_index:
+                      raise SystemExit(f"AO3 home missing section: {needle}")
           print("Verified Clint (no AO3) + AO3 Reader (AO3-only) APKs")
           PY
 

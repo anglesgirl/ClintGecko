@@ -59,7 +59,7 @@ class ClintWebViewClient(
             query?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && it.none { char -> char.code < 0x20 || char.code == 0x7f } }
                 ?: return false
         } else null
-        if (action !in setOf("search", "bookmarks", "history", "downloads", "sales_rankings", "new_releases")) return false
+        if (action !in setOf("search", "bookmarks", "history", "downloads", "extensions", "sales_rankings", "new_releases")) return false
         if (!queryAction && query != null) return false
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed || activity.tabManager.activeTab?.webView !== view) return@runOnUiThread
@@ -69,6 +69,7 @@ class ClintWebViewClient(
                 "bookmarks" -> activity.onMenuBookmarks()
                 "history" -> activity.onMenuHistory()
                 "downloads" -> activity.onMenuDownloads()
+                "extensions" -> com.jhaiian.clint.extensions.ExtensionsActivity.launch(activity)
             }
         }
         return true

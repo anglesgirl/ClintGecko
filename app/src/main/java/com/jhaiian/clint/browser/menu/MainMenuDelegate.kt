@@ -341,9 +341,20 @@ private fun MainActivity.openReaderMode() {
         val chapterId = json.optString("chapterId", "")
         val readerKey = if (workId.isNotEmpty()) "ao3:$workId:$chapterId" else ""
         val savedScroll = if (readerKey.isNotEmpty()) prefs.getInt("reader_progress_$readerKey", 0) else 0
+        var readerMeta = ""
+        if (workId.isNotEmpty()) {
+            val entry = org.json.JSONObject()
+                .put("workId", workId).put("chapterId", chapterId)
+                .put("title", title).put("author", json.optString("author", ""))
+                .put("chapterTitle", json.optString("chapterTitle", ""))
+                .put("url", pageUrl).put("updatedAt", System.currentTimeMillis())
+            readerMeta = entry.toString()
+            Ao3Store.recordRecent(this, entry)
+            json.put("inLibrary", Ao3Store.inLibrary(this, workId))
+        }
         val html = readerModeHtml(content, isDark, fontSize, savedScroll, json, pageUrl)
         runOnUiThread {
-            uiState.contentPreviewRequest = ContentPreviewRequest.forReaderMode(pageUrl, title, html, readerKey)
+            uiState.contentPreviewRequest = ContentPreviewRequest.forReaderMode(pageUrl, title, html, readerKey, readerMeta)
         }
     }
 }
@@ -363,6 +374,9 @@ private fun readerModeHtml(
     val kudos = navLink(meta.optString("kudos", ""), "♥ Kudos")
     val comments = navLink(meta.optString("comments", ""), "💬 评论")
     val original = navLink(meta.optString("original", pageUrl), "原文")
+    val inLibrary = meta.optBoolean("inLibrary", false)
+    val libraryBtn = if (meta.optString("workId", "").isNotEmpty())
+        "<button class=\"btn\" id=\"libBtn\" onclick=\"toggleLib()\">${if (inLibrary) "★ 书库" else "☆ 书库"}</button>" else ""
     val head = buildString {
         if (title.isNotEmpty()) append("<h1>${esc(title)}</h1>")
         if (author.isNotEmpty()) append("<p class=\"byline\">${esc(author)}</p>")
@@ -388,12 +402,13 @@ table{border-collapse:collapse;width:100%} td,th{border:1px solid var(--mut);pad
 #foot{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:32px;font-family:-apple-system,sans-serif}
 </style></head>
 <body class="$darkClass">
-<div id="bar"><button class="btn" onclick="chgFont(-1)">A-</button><button class="btn" onclick="chgFont(1)">A+</button><button class="btn" onclick="document.body.classList.toggle('dark');window.__readerDark=document.body.classList.contains('dark')">🌙/☀️</button>$prev$next$kudos$comments$original</div>
+<div id="bar"><button class="btn" onclick="chgFont(-1)">A-</button><button class="btn" onclick="chgFont(1)">A+</button><button class="btn" onclick="document.body.classList.toggle('dark');window.__readerDark=document.body.classList.contains('dark')">🌙/☀️</button>$prev$next$kudos$comments$libraryBtn$original</div>
 $head
 $content
-<div id="foot">$prev$next$kudos$comments$original</div>
+<div id="foot">$prev$next$kudos$comments$libraryBtn$original</div>
 <script>
-window.__readerFont=$fontSize; window.__readerDark=${if (isDark) "true" else "false"};
+window.__readerFont=$fontSize; window.__readerDark=${if (isDark) "true" else "false"}; window.__readerInLibrary=${if (inLibrary) "true" else "false"};
+function toggleLib(){window.__readerInLibrary=!window.__readerInLibrary;var t=window.__readerInLibrary?'★ 书库':'☆ 书库';document.querySelectorAll('#libBtn').forEach(function(b){b.textContent=t;});}
 function chgFont(d){window.__readerFont=Math.max(14,Math.min(26,window.__readerFont+d));document.body.style.fontSize=window.__readerFont+'px';}
 var __saved=$savedScroll;
 if(__saved>0){[50,300,800,1600].forEach(function(t){setTimeout(function(){if(window.scrollY<__saved-40)window.scrollTo(0,__saved);},t);});}

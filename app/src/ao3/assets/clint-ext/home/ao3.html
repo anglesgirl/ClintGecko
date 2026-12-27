@@ -6,33 +6,74 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>AO3 阅读器</title>
   <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="ao3.css">
 </head>
 <body data-mode="ao3">
   <main class="page">
     <header class="title-row">
       <div>
-        <p class="eyebrow">AO3 阅读</p>
+        <p class="eyebrow">ARCHIVE OF OUR OWN</p>
         <h1>AO3 阅读器</h1>
       </div>
-      <span class="engine-badge">GeckoView</span>
+      <span class="engine-badge">GeckoView · ECH</span>
     </header>
+
+    <form id="ao3-search" class="search-container">
+      <input id="ao3-q" class="search-box" type="search" placeholder="搜作品 / 作者 / 标签" autocomplete="off">
+      <div class="search-actions">
+        <button class="search-button" type="submit">搜作品</button>
+        <button class="search-button secondary" type="button" id="ao3-tag">搜标签</button>
+      </div>
+      <p class="status" id="ao3-status"></p>
+    </form>
+
+    <section id="recent-section" hidden>
+      <div class="section-heading"><h2>继续阅读</h2><span>阅读模式打开过的作品</span></div>
+      <div id="recent-list" class="work-list"></div>
+    </section>
+
+    <section id="library-section" hidden>
+      <div class="section-heading"><h2>我的书库</h2><span>阅读页点 ☆ 书库 收藏</span></div>
+      <div id="library-list" class="work-list"></div>
+    </section>
+
     <section>
-      <div class="section-heading"><h2>AO3 直达</h2><span>打开后菜单里点「阅读模式」</span></div>
-      <div class="site-grid">
-        <a href="https://archiveofourown.org/">AO3 首页</a>
-        <a href="https://archiveofourown.org/works/search">作品搜索</a>
-        <a href="https://archiveofourown.org/users/login">登录</a>
-        <a href="https://archiveofourown.org/media">分类浏览</a>
+      <div class="section-heading"><h2>AO3 直达</h2><span>archiveofourown.org</span></div>
+      <div class="quick-grid">
+        <a class="quick-link" href="https://archiveofourown.org/"><span class="quick-icon">⌂</span>首页</a>
+        <a class="quick-link" href="https://archiveofourown.org/media"><span class="quick-icon">▦</span>分类浏览</a>
+        <a class="quick-link" href="https://archiveofourown.org/tags"><span class="quick-icon">#</span>标签</a>
+        <a class="quick-link" href="https://archiveofourown.org/works/search"><span class="quick-icon">⌕</span>高级搜索</a>
+        <a class="quick-link" href="https://archiveofourown.org/users/login"><span class="quick-icon">⚿</span>登录</a>
+        <a class="quick-link" href="https://archiveofourown.org/users"><span class="quick-icon">☺</span>我的主页</a>
       </div>
     </section>
+
+    <section>
+      <div class="section-heading"><h2>浏览器</h2><span>和 Clint 同一套</span></div>
+      <div class="quick-grid">
+        <button type="button" data-action="bookmarks"><span class="quick-icon">★</span>书签</button>
+        <button type="button" data-action="history"><span class="quick-icon">↺</span>历史</button>
+        <button type="button" data-action="downloads"><span class="quick-icon">↓</span>下载</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-heading"><h2>插件</h2><span id="ext-summary">读取中…</span></div>
+      <div id="ext-list" class="work-list"></div>
+      <button type="button" class="wide-button" data-action="extensions">扩展管理（uBlock Origin 等）</button>
+    </section>
+
     <section>
       <div class="section-heading"><h2>阅读模式</h2><span>章节页专用</span></div>
-      <p class="status">打开任意作品章节页，点浏览器菜单「阅读模式」：只留正文，插图自动走图片代理，带上一章/下一章、Kudos、评论入口；字号、深浅色和阅读进度都会记住。</p>
+      <p class="status">打开任意作品章节页，点浏览器菜单「阅读模式」：只留正文，插图自动走图片代理（wsrv.nl）出图，带上一章/下一章、Kudos、评论、☆ 书库；字号、深浅色和每章进度都会记住，回到这里就能继续阅读。</p>
     </section>
+
     <footer>
       AO3 阅读器。<a href="SOURCES.md">来源说明</a> ·
       <a href="LICENSE">GNU GPL 第 3 版</a>。
     </footer>
   </main>
+  <script src="ao3.js"></script>
 </body>
 </html>

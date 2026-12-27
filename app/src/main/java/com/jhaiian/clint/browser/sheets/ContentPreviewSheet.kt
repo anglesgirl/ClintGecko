@@ -79,13 +79,14 @@ data class ContentPreviewRequest(
     val isReaderMode: Boolean = false,
     val readerHtml: String = "",
     val readerTitle: String = "",
-    val readerKey: String = ""
+    val readerKey: String = "",
+    val readerMeta: String = ""
 ) {
     companion object {
         fun forImage(imageUrl: String) = ContentPreviewRequest(url = imageUrl, isPage = false)
         fun forPage(pageUrl: String, isDesktop: Boolean) = ContentPreviewRequest(url = pageUrl, isPage = true, isDesktop = isDesktop)
-        fun forReaderMode(pageUrl: String, pageTitle: String, html: String, readerKey: String = "") =
-            ContentPreviewRequest(url = pageUrl, isPage = false, isReaderMode = true, readerHtml = html, readerTitle = pageTitle, readerKey = readerKey)
+        fun forReaderMode(pageUrl: String, pageTitle: String, html: String, readerKey: String = "", readerMeta: String = "") =
+            ContentPreviewRequest(url = pageUrl, isPage = false, isReaderMode = true, readerHtml = html, readerTitle = pageTitle, readerKey = readerKey, readerMeta = readerMeta)
     }
 }
 
@@ -106,7 +107,7 @@ internal fun ContentPreviewSheet(request: ContentPreviewRequest, activity: MainA
     fun persistReaderPrefs() {
         val wv = webViewRef ?: return
         if (!request.isReaderMode) return
-        wv.evaluateJavascript("JSON.stringify({f:window.__readerFont||0,d:!!window.__readerDark})") { raw ->
+        wv.evaluateJavascript("JSON.stringify({f:window.__readerFont||0,d:!!window.__readerDark,lib:window.__readerInLibrary})") { raw ->
             runCatching {
                 val clean = raw?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"") ?: return@runCatching
                 val obj = org.json.JSONObject(clean)
@@ -116,6 +117,11 @@ internal fun ContentPreviewSheet(request: ContentPreviewRequest, activity: MainA
                 if (f in 14..26) e.putInt("reader_font_size", f)
                 if (obj.has("d")) e.putBoolean("reader_dark", obj.optBoolean("d"))
                 e.apply()
+                if (request.readerMeta.isNotEmpty() && obj.has("lib") && !obj.isNull("lib")) {
+                    com.jhaiian.clint.browser.menu.Ao3Store.setLibrary(
+                        context, org.json.JSONObject(request.readerMeta), obj.optBoolean("lib")
+                    )
+                }
             }
         }
     }

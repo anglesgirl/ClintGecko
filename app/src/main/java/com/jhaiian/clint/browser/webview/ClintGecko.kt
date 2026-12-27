@@ -1036,8 +1036,30 @@ object ClintGecko {
             val validPayload = if (queryAction) {
                 query != null && query.length <= 256 && query.none { it.code < 0x20 || it.code == 0x7f }
             } else !msg.has("query")
-            if (validPayload && action in setOf("search", "bookmarks", "history", "downloads", "sales_rankings", "new_releases")) {
+            if (validPayload && action in setOf("search", "bookmarks", "history", "downloads", "extensions", "sales_rankings", "new_releases")) {
                 accepted = view.webViewClient?.handleHomepageAction(view, action, query) == true
+            }
+            if (action == "ao3_data" || action == "ao3_remove") {
+                val ctx = view.context
+                if (action == "ao3_remove") {
+                    val kind = msg.optString("kind")
+                    val workId = msg.optString("workId")
+                    if (kind in setOf("recent", "library") && workId.isNotEmpty() && workId.length <= 32) {
+                        com.jhaiian.clint.browser.menu.Ao3Store.remove(ctx, kind, workId)
+                    }
+                }
+                val exts = JSONArray()
+                for (info in ClintExtensions.extensions) {
+                    exts.put(JSONObject().put("id", info.id).put("name", info.name)
+                        .put("version", info.version).put("enabled", info.enabled)
+                        .put("status", info.status.name))
+                }
+                val data = com.jhaiian.clint.browser.menu.Ao3Store.data(ctx)
+                    .put("extensions", exts)
+                    .put("adblocker", JSONObject()
+                        .put("state", ClintExtensions.adBlockerStatus.state)
+                        .put("detail", ClintExtensions.adBlockerStatus.detail))
+                return GeckoResult.fromValue(JSONObject().put("ok", true).put("data", data))
             }
         }
         return GeckoResult.fromValue(JSONObject().put("ok", accepted))

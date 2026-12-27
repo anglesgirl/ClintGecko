@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
-  "changelog": "# AO3 阅读器 v1.0.0\n\n- AO3 专用版：直达、章节阅读模式、插图代理、上下章/Kudos/评论、进度记忆。",
+  "version": "1.1.0",
+  "changelog": "# AO3 阅读器 v1.1.0\n\n- 首页重做：继续阅读、我的书库、作品/标签搜索、AO3 直达、书签/历史/下载。\n- 插件区：显示已装扩展与 uBlock Origin 状态，可进扩展管理（与 Clint 同一套插件）。\n- 阅读页新增 ☆ 书库 收藏；打开阅读模式自动记入继续阅读。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/ao3-v1.0.0/AO3Reader-v1.0.0-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/ao3-v1.1.0/AO3Reader-v1.1.0-arm64-v8a.apk"
   },
-  "versionCode": 1
+  "versionCode": 2
 }

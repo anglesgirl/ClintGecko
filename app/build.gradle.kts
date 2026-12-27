@@ -102,8 +102,8 @@ android {
         create("ao3") {
             dimension = "app"
             applicationId = "com.anglesgirl.ao3reader"
-            versionCode = 1
-            versionName = "1.0.0"
+            versionCode = 2
+            versionName = "1.1.0"
             buildConfigField("boolean", "IS_AO3", "true")
             buildConfigField("String", "UPDATE_STABLE_URL", "\"https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/AO3Stable.json\"")
             buildConfigField("String", "UPDATE_BETA_URL", "\"https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/AO3Stable.json\"")
