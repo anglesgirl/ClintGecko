@@ -4,6 +4,7 @@ on:
     branches:
       - test/javbrowser-home-extension
       - fix/ublock-official-builtin
+      - feat/home-catalog-server
   workflow_dispatch:
 permissions:
   contents: read
