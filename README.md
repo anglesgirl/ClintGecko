@@ -10,8 +10,8 @@ Android Firefox-based browser with ADM, media capture, and extensions.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blueviolet.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-blueviolet.svg)](https://developer.android.com)
-[![Stable](https://img.shields.io/badge/Stable-1.1.11-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
-[![Beta](https://img.shields.io/badge/Beta-1.1.11-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
+[![Stable](https://img.shields.io/badge/Stable-1.1.12-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
+[![Beta](https://img.shields.io/badge/Beta-1.1.12-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/anglesgirl/ClintGecko/total?color=blueviolet)](https://github.com/anglesgirl/ClintGecko/releases)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko)
 

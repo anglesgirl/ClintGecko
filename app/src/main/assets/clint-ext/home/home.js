@@ -119,7 +119,7 @@
   // api.php/provide/vod) return title/cover/episode m3u8 directly, no
   // HTML parsing, no verification wall. Domains rotate often, so the
   // source list and the direct site links are server-driven:
-  // Update/HomeCatalog.json on this branch is fetched (developer
+  // Update/HomeCatalog.json on the release branch is fetched (developer
   // mirror first, GitHub raw as fallback), cached in localStorage,
   // and revalidated at most once per 6h. When every fetch fails the
   // built-in lists below are used, so the page keeps working offline.
@@ -130,8 +130,8 @@
   const MOVIE_SOURCES_KEY = "clint-movie-sources-v1";
   const HOME_CATALOG_KEY = "clint-home-catalog-v1";
   const HOME_CATALOG_URLS = [
-    "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/feat/home-catalog-server/Update/HomeCatalog.json",
-    "https://raw.githubusercontent.com/anglesgirl/ClintGecko/feat/home-catalog-server/Update/HomeCatalog.json"
+    "https://gh.anglesya.win/anglesgirl/ClintGecko/raw/fix/ublock-official-builtin/Update/HomeCatalog.json",
+    "https://raw.githubusercontent.com/anglesgirl/ClintGecko/fix/ublock-official-builtin/Update/HomeCatalog.json"
   ];
   const HOME_CATALOG_TTL_MS = 6 * 60 * 60 * 1000;
   const HOME_CATALOG_TIMEOUT_MS = 8000;
