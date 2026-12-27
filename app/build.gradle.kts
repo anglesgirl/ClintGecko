@@ -235,5 +235,7 @@ dependencies {
 
 // AO3 Reader has no Firebase app registered; google-services.json only
 // exists for the clint flavor (src/clint/), so skip its processing for ao3.
-tasks.matching { it.name.startsWith("processAo3") && it.name.endsWith("GoogleServices") }
-    .configureEach { enabled = false }
+tasks.matching {
+    it.name.contains("Ao3") && (it.name.contains("GoogleServices") ||
+        it.name.contains("Crashlytics"))
+}.configureEach { enabled = false }
