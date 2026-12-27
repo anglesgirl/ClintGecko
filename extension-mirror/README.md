@@ -1,3 +1,5 @@
+> **Status on `fix/ublock-official-builtin` (v1.1.11):** the shipped app does **not** use this 1.77.4.x mirror. It bundles the signed `app/src/main/assets/ublock-origin.xpi` (uBlock Origin 1.75.0, pinned in `PinnedUblockConfig.kt`) and installs it on first setup. This directory is the experimental 1.77.4.x source/XPI line from the `test/javbrowser-home-extension` work — kept for reference/rebuild experiments only. Do not treat its hashes/versions as the release pin.
+
 # Clint Gecko uBlock Origin test package
 
 `source/ublock-origin-1.77.4.2/` contains the modified source based on the official Mozilla Add-ons (AMO) uBlock Origin 1.77.4 package, SHA-256 `5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a`. The GeckoView test fork pins add-on ID `clint-ublock@anglesya.win`, version `1.77.4.6`, and a deterministic source-package hash in `app/src/main/java/com/jhaiian/clint/extensions/PinnedUblockConfig.kt`.

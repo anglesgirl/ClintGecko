@@ -5,3 +5,12 @@ build/
 local.properties
 *.jks
 native/**/build-*/
+# Local signing / SDK (never commit)
+app/release_keystore.jks
+*.keystore
+# Generated uBlock assets from other branches (built by Gradle when present)
+app/src/main/assets/clint-ublock/
+# IDE / OS
+.idea/
+*.iml
+.DS_Store

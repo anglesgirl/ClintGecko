@@ -10,8 +10,8 @@ Android Firefox-based browser with ADM, media capture, and extensions.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blueviolet.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-blueviolet.svg)](https://developer.android.com)
-[![Stable](https://img.shields.io/badge/Stable-1.1.3-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
-[![Beta](https://img.shields.io/badge/Beta-1.1.3-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
+[![Stable](https://img.shields.io/badge/Stable-1.1.11-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
+[![Beta](https://img.shields.io/badge/Beta-1.1.11-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/anglesgirl/ClintGecko/total?color=blueviolet)](https://github.com/anglesgirl/ClintGecko/releases)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-blueviolet.svg)](https://github.com/anglesgirl/ClintGecko)
 
@@ -28,7 +28,7 @@ Clint Gecko is an open-source Firefox-based browser with a built-in ADM (Advance
 
 The Jhaiian ecosystem offers up to 500 possible theme combinations, allowing you to personalize your browsing experience to your liking.
 
-Privacy is also a priority. Clint Gecko is configured to opt out of GeckoView and Mozilla telemetry, preventing telemetry data from being sent to Mozilla through those services. Clint itself doesn't collect your personal data because it has no backend, analytics, or data collection servers. Everything is designed to work directly on your device.
+Privacy is also a priority. Clint Gecko is configured to opt out of GeckoView and Mozilla telemetry, preventing telemetry data from being sent to Mozilla through those services. Clint itself has no backend servers of its own. When `app/google-services.json` is present, Firebase Analytics/Crashlytics are enabled (anonymous usage stats and crash reports only — see the Privacy Policy); builds without that file run fully on-device.
 
 Official fork of [Clint Browser](https://github.com/jhaiian/ClintBrowser).
 
@@ -120,7 +120,7 @@ Clint Gecko is built with **Material 3** and **Jetpack Compose**, with a highly 
 - Auto-clear clipboard
 - Clear data on exit
 - Strict certificate checking
-- No backend, analytics, or data collection. See the [Privacy Policy](PRIVACY_POLICY.md)
+- No own backend; Firebase only when `google-services.json` is bundled (anonymous stats/crashes). See the [Privacy Policy](PRIVACY_POLICY.md)
 
 ### 🚫 Website Blocker
 
