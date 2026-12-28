@@ -53,9 +53,11 @@ import com.jhaiian.clint.ui.theme.ThemeMode
 import java.util.concurrent.atomic.AtomicBoolean
 
 object ClintGecko {
-
     private const val EXT_ID = "clint@jhaiian.com"
     private const val EXT_URI = "resource://android/assets/clint-ext/"
+    // 谷歌登录记录器（诊断专用内置扩展，默认关闭）：见 assets/google-login-recorder。
+    private const val RECORDER_EXT_ID = "google-login-recorder@clintgecko.local"
+    private const val RECORDER_EXT_URI = "resource://android/assets/google-login-recorder/"
     private const val BG_APP = "clintBg"
     const val CONTENT_APP = "clint"
     private const val READY_TIMEOUT_MS = 8000L
@@ -289,6 +291,16 @@ object ClintGecko {
                 markReady()
             },
             { markReady() }
+        )
+        // 登录记录器：同样 ensureBuiltIn，但不设 native delegate（其 background
+        // 只用标准 WebExtension API，与 clintBg 桥无关）；失败不影响主扩展。
+        runtime.webExtensionController.ensureBuiltIn(RECORDER_EXT_URI, RECORDER_EXT_ID).accept(
+            { ext ->
+                if (ext != null) {
+                    synchronized(views) { views.values.toList() }.forEach { it.get()?.attachExtension(ext) }
+                }
+            },
+            { }
         )
     }
 

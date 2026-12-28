@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "name": "谷歌登录记录器",
+  "version": "1.0",
+  "description": "记录一次谷歌登录全过程的网络请求（域名/路径/状态码/重定向/Cookie 名单），用于定位登录跳转问题。默认关闭，手动开启才采集，不记录任何密码与 Cookie 值。",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "google-login-recorder@clintgecko.local"
+    }
+  },
+  "permissions": [
+    "webRequest",
+    "webRequestBlocking",
+    "cookies",
+    "tabs",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "browser_action": {
+    "default_title": "谷歌登录记录器",
+    "default_popup": "popup.html",
+    "default_icon": "icon32.png"
+  },
+  "icons": {
+    "32": "icon32.png"
+  }
+}
