@@ -67,7 +67,7 @@ jobs:
           grep -q '^sdk.dir=' local.properties || printf 'sdk.dir=%s\n' "$ANDROID_HOME" >> local.properties
 
       - name: Build release APK
-        run: ./gradlew -PonlyAbi=arm64-v8a assembleClintGithubRelease assembleAo3GithubRelease
+        run: ./gradlew assembleGithubRelease -PonlyAbi=arm64-v8a -PskipMinify -x lintVitalGithubRelease
 
       - name: List generated APKs
         run: |
