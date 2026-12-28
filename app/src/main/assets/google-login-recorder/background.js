@@ -25,17 +25,41 @@
     startedAt: null,
     records: [],
     truncated: false,
+    startCookies: null,
+    endCookies: null,
   };
 
+  /* 存储容错（v1.1 修复点开始无反应）：v1.0 清单漏了 storage 权限，
+     browser.storage 为 undefined 时 get/set 同步抛错，start 消息在
+     返回 Promise 前即抛出被 popup 吞掉。现三层兜底：
+     1) 清单已补 storage 权限；2) storage 不可用时退回纯内存模式继续记录
+     （background 在 MV2 persistent=false 下重启会丢内存记录，靠 storage
+     权限恢复持久化）；3) saveState 永不 reject，消息处理永不因存储抛错。 */
+  function storageLocal() {
+    try {
+      if (typeof browser !== "undefined" && browser.storage &&
+          browser.storage.local) {
+        return browser.storage.local;
+      }
+    } catch (e) { /* 忽略，走内存模式 */ }
+    return null;
+  }
+
   function loadState() {
-    return browser.storage.local.get(STORAGE_KEY).then(function (saved) {
+    var local = storageLocal();
+    if (!local) return Promise.resolve(state);
+    return local.get(STORAGE_KEY).then(function (saved) {
       var s = saved && saved[STORAGE_KEY];
       if (s && typeof s.recording === "boolean") {
         state.recording = s.recording;
         state.startedAt = s.startedAt || null;
         state.records = Array.isArray(s.records) ? s.records : [];
         state.truncated = !!s.truncated;
+        state.startCookies = s.startCookies || null;
+        state.endCookies = s.endCookies || null;
       }
+      return state;
+    }).catch(function () {
       return state;
     });
   }
@@ -47,8 +71,14 @@
       startedAt: state.startedAt,
       records: state.records,
       truncated: state.truncated,
+      startCookies: state.startCookies,
+      endCookies: state.endCookies,
     };
-    return browser.storage.local.set(payload);
+    var local = storageLocal();
+    if (!local) return Promise.resolve();
+    return local.set(payload).catch(function () {
+      /* 存储失败不向上抛：内存状态已更新，记录继续 */
+    });
   }
 
   // ---- 脱敏 ----
@@ -100,7 +130,9 @@
   function cookieNamesFromHeader(value, isSetCookie) {
     if (!value) return [];
     var names = [];
-    var chunks = isSetCookie ? value.split(/,(?=\s*[^;,=\s]+?=)/) : [value];
+    var chunks = isSetCookie
+      ? value.split(/,(?=\s*[^;,=\s]+?=)/)
+      : value.split(";");
     chunks.forEach(function (chunk) {
       var first = chunk.split(";")[0];
       var eq = first.indexOf("=");
@@ -259,13 +291,23 @@
   // cookies API 侧名单（只名）：记录开始时快照 google 相关域的 cookie 名，
   // 结束时再快照一次，用导出时的快照对比登录前后变化。
   function snapshotCookies() {
+    if (typeof browser === "undefined" || !browser.cookies ||
+        typeof browser.cookies.getAll !== "function") {
+      return Promise.resolve([]);
+    }
     var domains = [
       "accounts.google.com", ".google.com", "google.com",
       ".googleapis.com", ".gstatic.com", ".googleusercontent.com",
     ];
     var seen = {};
     var jobs = domains.map(function (d) {
-      return browser.cookies.getAll({ domain: d }).catch(function () { return []; });
+      try {
+        return Promise.resolve(
+          browser.cookies.getAll({ domain: d })
+        ).catch(function () { return []; });
+      } catch (e) {
+        return Promise.resolve([]);
+      }
     });
     return Promise.all(jobs).then(function (lists) {
       var out = [];
@@ -289,73 +331,112 @@
         return (a.domain + a.name) < (b.domain + b.name) ? -1 : 1;
       });
       return out;
+    }).catch(function () {
+      return [];
     });
   }
 
   // ---- 消息（popup 控制） ----
   browser.runtime.onMessage.addListener(function (msg) {
     if (!msg || typeof msg !== "object") return undefined;
-    switch (msg.cmd) {
-      case "start":
-        state.records = [];
-        state.truncated = false;
-        state.recording = true;
-        state.startedAt = new Date().toISOString();
-        byRequestId = {};
-        return saveState().then(function () {
-          return snapshotCookies().then(function (snap) {
-            state.startCookies = snap;
-            return saveState();
-          });
-        }).then(function () {
-          return { ok: true, startedAt: state.startedAt };
-        });
-      case "stop":
-        state.recording = false;
-        return saveState().then(function () {
-          return snapshotCookies().then(function (snap) {
-            state.endCookies = snap;
-            return saveState();
-          });
-        }).then(function () {
-          return {
-            ok: true,
+    try {
+      switch (msg.cmd) {
+        case "start":
+          state.records = [];
+          state.truncated = false;
+          state.recording = true;
+          state.startedAt = new Date().toISOString();
+          state.startCookies = null;
+          state.endCookies = null;
+          byRequestId = {};
+          return Promise.resolve()
+            .then(function () { return saveState(); })
+            .then(function () { return snapshotCookies(); })
+            .then(function (snap) {
+              state.startCookies = snap;
+              return saveState();
+            })
+            .then(function () {
+              return { ok: true, startedAt: state.startedAt };
+            })
+            .catch(function (e) {
+              return {
+                ok: false,
+                error: String(e && e.message || e),
+                startedAt: state.startedAt,
+              };
+            });
+        case "stop":
+          state.recording = false;
+          return Promise.resolve()
+            .then(function () { return saveState(); })
+            .then(function () { return snapshotCookies(); })
+            .then(function (snap) {
+              state.endCookies = snap;
+              return saveState();
+            })
+            .then(function () {
+              return {
+                ok: true,
+                count: state.records.length,
+                truncated: state.truncated,
+              };
+            })
+            .catch(function (e) {
+              return {
+                ok: false,
+                error: String(e && e.message || e),
+                count: state.records.length,
+                truncated: state.truncated,
+              };
+            });
+        case "clear":
+          state.records = [];
+          state.truncated = false;
+          state.startCookies = null;
+          state.endCookies = null;
+          return Promise.resolve()
+            .then(function () { return saveState(); })
+            .then(function () { return { ok: true }; })
+            .catch(function (e) {
+              return { ok: false, error: String(e && e.message || e) };
+            });
+        case "status":
+          return Promise.resolve({
+            recording: state.recording,
+            startedAt: state.startedAt,
             count: state.records.length,
             truncated: state.truncated,
-          };
-        });
-      case "clear":
-        state.records = [];
-        state.truncated = false;
-        state.startCookies = null;
-        state.endCookies = null;
-        return saveState().then(function () { return { ok: true }; });
-      case "status":
-        return Promise.resolve({
-          recording: state.recording,
-          startedAt: state.startedAt,
-          count: state.records.length,
-          truncated: state.truncated,
-          maxRecords: MAX_RECORDS,
-        });
-      case "export":
-        return snapshotCookies().then(function (snap) {
-          if (!state.endCookies) state.endCookies = snap;
-          var payload = {
-            exportedAt: new Date().toISOString(),
-            startedAt: state.startedAt,
-            truncated: state.truncated,
             maxRecords: MAX_RECORDS,
-            note: "脱敏记录：无密码/无Cookie值/无token值；query 只保留参数名；" +
-              "路径中邮箱与长随机串已脱敏。",
-            startCookies: state.startCookies || [],
-            endCookies: state.endCookies || [],
-            records: state.records,
-          };
-          return { ok: true, json: JSON.stringify(payload, null, 1) };
-        });
-      default:
-        return Promise.resolve({ ok: false, error: "unknown cmd" });
+          });
+        case "export":
+          return snapshotCookies()
+            .then(function (snap) {
+              if (!state.endCookies) state.endCookies = snap;
+              var payload = {
+                exportedAt: new Date().toISOString(),
+                startedAt: state.startedAt,
+                truncated: state.truncated,
+                maxRecords: MAX_RECORDS,
+                note: "脱敏记录：无密码/无Cookie值/无token值；query 只保留参数名；" +
+                  "路径中邮箱与长随机串已脱敏。",
+                startCookies: state.startCookies || [],
+                endCookies: state.endCookies || [],
+                records: state.records,
+              };
+              return { ok: true, json: JSON.stringify(payload, null, 1) };
+            })
+            .catch(function (e) {
+              return { ok: false, error: String(e && e.message || e) };
+            });
+        default:
+          return Promise.resolve({ ok: false, error: "unknown cmd" });
+      }
+    } catch (e) {
+      return Promise.resolve({
+        ok: false,
+        error: String(e && e.message || e),
+      });
     }
   });
 
@@ -366,5 +447,7 @@
   browser.webRequest.onCompleted.addListener(onCompleted, filter);
   browser.webRequest.onErrorOccurred.addListener(onErrorOccurred, filter);
 
-  loadState();
+  try {
+    Promise.resolve(loadState()).catch(function () { /* 内存状态继续 */ });
+  } catch (e) { /* 忽略，监听已注册 */ }
 })();
