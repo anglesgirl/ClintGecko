@@ -2005,6 +2005,55 @@
   }
   whenIdle(() => { void loadRecommendations(); });
 
+  // 广播剧推荐 (audio page): free missevan dramas, click goes
+  // straight to the detail/playback page. Failure hides section.
+  async function loadAudioRecommendations() {
+    const grid = document.getElementById("audio-recommend-grid");
+    if (!grid || mode !== "audio") return;
+    try {
+      const resp = await fetch(
+        "https://www.missevan.com/dramaapi/search?s=" +
+          encodeParam("广播剧") + "&p=1&page_size=50",
+        { signal: AbortSignal.timeout(8000), credentials: "omit" });
+      if (!resp.ok) throw new Error("http");
+      const site = audioSites[0];
+      const parsed = parseMissevan(await resp.json(), site);
+      const list = parsed.items.slice(0, 12);
+      if (!list.length) throw new Error("empty");
+      grid.textContent = "";
+      list.forEach(item => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "recommend-card";
+        if (item.imageUrl) {
+          const img = document.createElement("img");
+          img.src = item.imageUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          img.referrerPolicy = "no-referrer";
+          card.appendChild(img);
+        }
+        const name = document.createElement("span");
+        name.className = "recommend-name";
+        name.textContent = item.title;
+        card.appendChild(name);
+        const remarks = document.createElement("span");
+        remarks.className = "recommend-remarks";
+        remarks.textContent = "免费 · 猫耳FM";
+        card.appendChild(remarks);
+        card.addEventListener("click", () => {
+          input.value = item.title;
+          window.location.href = item.url;
+        });
+        grid.appendChild(card);
+      });
+    } catch (_) {
+      const section = document.getElementById("audio-recommend");
+      if (section) section.hidden = true;
+    }
+  }
+  whenIdle(() => { void loadAudioRecommendations(); });
+
   document.getElementById("unified-search").addEventListener("click", () => {
     const query = currentQuery();
     if (query !== null) searchAll(query);

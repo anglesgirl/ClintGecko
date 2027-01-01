@@ -1,8 +1,8 @@
 {
-  "version": "1.1.16",
-  "changelog": "# Clint Gecko v1.1.16\n\n- 广播剧搜索只留免费：猫耳FM、喜马拉雅的付费结果全部过滤（结果标「免费」），漫播、饭角付费直达链接去掉。\n- 漫播域名默认以桌面模式（桌面 UA）打开，不再被强制跳 App 下载页；手动关桌面模式后本会话不再强制。",
+  "version": "1.1.17",
+  "changelog": "# Clint Gecko v1.1.17\n\n- 更新下载改走镜像 + 自家多线程下载器（以前是单线程直下，所以慢），下完自动拉起安装。\n- 广播剧页新增免费推荐，点一下直达播放页。\n- 喜马拉雅默认桌面模式打开，首次播放不再弹 App 下载。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.16/ClintGecko-v1.1.16-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.17/ClintGecko-v1.1.17-arm64-v8a.apk"
   },
-  "versionCode": 28
+  "versionCode": 29
 }

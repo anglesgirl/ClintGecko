@@ -14,7 +14,11 @@ import com.jhaiian.clint.BuildConfig
 import com.jhaiian.clint.R
 import com.jhaiian.clint.ui.OverlayHostActivity
 import com.jhaiian.clint.ui.theme.ClintComposeTheme
+import com.jhaiian.clint.downloads.ClintDownloadManager
+import com.jhaiian.clint.downloads.DownloadItem
+import com.jhaiian.clint.downloads.DownloadStatus
 import com.jhaiian.clint.util.formatFileSize
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -140,14 +144,20 @@ object UpdateChecker {
         return JSONObject(body)
     }
 
+    // 更新包一律走镜像：json 里若还是 github.com 直链，改写到
+    // gh.anglesya.win（国内直连 GitHub 慢/不通）。
+    private fun mirrorUrl(url: String?): String? = url?.replace(
+        "https://github.com/", "https://gh.anglesya.win/"
+    )
+
     private fun resolveDownloadUrl(downloads: JSONObject, arch: String, isUniversal: Boolean): String? {
-        return if (isUniversal) {
+        return mirrorUrl(if (isUniversal) {
             downloads.optString(ARCH_UNIVERSAL).takeIf { it.isNotEmpty() }
                 ?: downloads.optString(arch).takeIf { it.isNotEmpty() }
         } else {
             downloads.optString(arch).takeIf { it.isNotEmpty() }
                 ?: downloads.optString(ARCH_UNIVERSAL).takeIf { it.isNotEmpty() }
-        }
+        })
     }
 
     private fun getInstalledAppArch(context: Context): Pair<String, Boolean> {
@@ -202,20 +212,18 @@ object UpdateChecker {
         state: UpdateFlowState,
         dismiss: () -> Unit
     ) {
+        val url = mirrorUrl(downloadUrl) ?: downloadUrl
         val apkFile = File(activity.cacheDir, "updates/update.apk").also {
             it.parentFile?.mkdirs()
         }
-
         val prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cachedVersionCode = prefs.getLong(KEY_CACHED_APK_VERSION_CODE, -1L)
-
-        if (cachedVersionCode == remoteVersionCode && isInstallableApk(activity, apkFile)) {
+        if (prefs.getLong(KEY_CACHED_APK_VERSION_CODE, -1L) == remoteVersionCode &&
+            isInstallableApk(activity, apkFile)
+        ) {
             dismiss()
             installApk(activity, apkFile)
             return
         }
-
-        apkFile.delete()
 
         state.download.statusText = activity.getString(R.string.update_download_preparing)
         state.download.isIndeterminate = true
@@ -224,61 +232,67 @@ object UpdateChecker {
         state.download.speedText = ""
         state.step = UpdateFlowStep.Downloading
 
+        // 走自家下载器：多线程分片 + 断点续传，比单线程裸下快得多。
+        // 镜像支持 Range（206），分片能真正并行。
+        val filename = url.substringAfterLast('/').substringBefore('?')
+            .takeIf { it.endsWith(".apk", ignoreCase = true) }
+            ?: "ClintGecko-update.apk"
+        val beforeIds = ClintDownloadManager.downloadsFlow.value.map { it.id }.toSet()
+        ClintDownloadManager.enqueue(
+            activity, url, filename,
+            userAgent = "Mozilla/5.0 (Linux; Android) ClintGecko",
+            categorizeEnabled = false
+        )
+
         state.downloadJob = scopeFor(activity).launch {
+            var itemId: Int? = null
             try {
-                withContext(Dispatchers.IO) {
-                    val request = Request.Builder().url(downloadUrl).build()
-                    val call = client.newCall(request)
-                    currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
-
-                    call.execute().use { response ->
-                        if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                        val body = response.body
-                        val contentLength = body.contentLength()
-
-                        withContext(Dispatchers.Main) {
-                            state.download.statusText = activity.getString(R.string.update_download_in_progress)
-                            state.download.isIndeterminate = contentLength <= 0L
-                        }
-
-                        var downloaded = 0L
-                        var lastUiBytes = 0L
-                        var lastSpeedBytes = 0L
-                        var lastSpeedTime = System.currentTimeMillis()
-                        var speedBps = 0L
-
-                        body.byteStream().use { input ->
-                            apkFile.outputStream().use { output ->
-                                val buffer = ByteArray(65536)
-                                var bytes: Int
-                                while (input.read(buffer).also { bytes = it } != -1) {
-                                    output.write(buffer, 0, bytes)
-                                    downloaded += bytes
-                                    val isLastChunk = contentLength in 1..downloaded
-                                    if (downloaded - lastUiBytes >= PROGRESS_UI_THROTTLE_BYTES || isLastChunk) {
-                                        lastUiBytes = downloaded
-                                        val now = System.currentTimeMillis()
-                                        val elapsed = now - lastSpeedTime
-                                        if (elapsed >= SPEED_SAMPLE_INTERVAL_MS || isLastChunk) {
-                                            val delta = downloaded - lastSpeedBytes
-                                            speedBps = if (elapsed > 0) delta * 1000L / elapsed else speedBps
-                                            lastSpeedBytes = downloaded
-                                            lastSpeedTime = now
-                                        }
-                                        updateDownloadProgress(activity, state.download, downloaded, contentLength, speedBps)
-                                    }
-                                }
-                            }
-                        }
+                val progressJob = launch {
+                    ClintDownloadManager.downloadsFlow.collect { list ->
+                        val item = list.firstOrNull { it.id !in beforeIds && it.url == url }
+                            ?: return@collect
+                        itemId = item.id
+                        updateDownloadProgress(
+                            activity, state.download,
+                            item.bytesDownloaded, item.totalBytes, item.speedBytesPerSec
+                        )
                     }
-                    if (!isInstallableApk(activity, apkFile)) throw IOException("Downloaded file is not an APK")
                 }
-
-                prefs.edit().putLong(KEY_CACHED_APK_VERSION_CODE, remoteVersionCode).apply()
-                dismiss()
-                installApk(activity, apkFile)
+                val done = try {
+                    ClintDownloadManager.downloadsFlow.first { list ->
+                        list.any {
+                            it.id !in beforeIds && it.url == url &&
+                                (it.status == DownloadStatus.COMPLETE ||
+                                    it.status == DownloadStatus.FAILED)
+                        }
+                    }.first { it.id !in beforeIds && it.url == url }
+                } finally {
+                    progressJob.cancel()
+                }
+                itemId = done.id
+                if (done.status != DownloadStatus.COMPLETE) throw IOException("download failed")
+                // 拷一份到缓存做已下载缓存，安装走下载器落盘文件。
+                val src = done.file
+                if (src != null && isInstallableApk(activity, src)) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { src.copyTo(apkFile, overwrite = true) }
+                    }
+                    prefs.edit().putLong(KEY_CACHED_APK_VERSION_CODE, remoteVersionCode).apply()
+                    dismiss()
+                    installApk(activity, src)
+                } else if (done.contentUri != null) {
+                    dismiss()
+                    activity.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(
+                            Uri.parse(done.contentUri),
+                            "application/vnd.android.package-archive"
+                        )
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    })
+                } else throw IOException("downloaded file missing")
             } catch (_: Exception) {
-                apkFile.delete()
+                itemId?.let { ClintDownloadManager.remove(activity, it, deleteFile = true) }
                 dismiss()
             }
         }

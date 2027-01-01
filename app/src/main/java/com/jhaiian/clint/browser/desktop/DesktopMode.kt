@@ -56,7 +56,7 @@ internal class DesktopMode(private val choices: DesktopSiteChoices) {
         val remembers = choices.remembersSites
         val domain = registeredDomain(host)
         val saved = remembers && !(incognito && domain in incognitoOptOuts) && choices.isSaved(host)
-        // 漫播移动 UA 会被强制跳 App 下载页，桌面 UA 才是真站，默认桌面打开。
+        // 漫播移动 UA 会被强制跳 App 下载页；喜马拉雅移动页首次播放弹 App 下载。桌面 UA 才是真站，默认桌面打开。
         val builtin = domain in BUILTIN_DESKTOP_DOMAINS && domain !in builtinOptOuts &&
             !(incognito && domain in incognitoOptOuts)
         val locked = lockedHost
@@ -113,7 +113,7 @@ internal class DesktopMode(private val choices: DesktopSiteChoices) {
     }
 
     companion object {
-        private val BUILTIN_DESKTOP_DOMAINS = setOf("kilamanbo.world", "kilamanbo.com")
+        private val BUILTIN_DESKTOP_DOMAINS = setOf("kilamanbo.world", "kilamanbo.com", "ximalaya.com")
 
         fun webHostOf(url: String): String? {
             if (!url.startsWith("http") || isClintHomeUrl(url)) return null
