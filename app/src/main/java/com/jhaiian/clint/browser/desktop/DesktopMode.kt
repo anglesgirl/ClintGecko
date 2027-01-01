@@ -49,14 +49,19 @@ internal class DesktopMode(private val choices: DesktopSiteChoices) {
     private var lockedHost: String? = null
     private var pendingReload: String? = null
     private val incognitoOptOuts = mutableSetOf<String>()
+    private val builtinOptOuts = mutableSetOf<String>()
 
     fun settleFor(url: String, incognito: Boolean): Boolean {
         val host = webHostOf(url) ?: return false
         val remembers = choices.remembersSites
         val domain = registeredDomain(host)
         val saved = remembers && !(incognito && domain in incognitoOptOuts) && choices.isSaved(host)
+        // 漫播移动 UA 会被强制跳 App 下载页，桌面 UA 才是真站，默认桌面打开。
+        val builtin = domain in BUILTIN_DESKTOP_DOMAINS && domain !in builtinOptOuts &&
+            !(incognito && domain in incognitoOptOuts)
         val locked = lockedHost
         val enable = forced ?: when {
+            builtin -> true
             saved -> true
             !enabled -> false
             !remembers || locked == null || locked == CLINT_HOME_HOST -> true
@@ -74,8 +79,13 @@ internal class DesktopMode(private val choices: DesktopSiteChoices) {
         val onHome = isClintHomeUrl(url)
         val host = if (onHome) null else url?.let { runCatching { Uri.parse(it).host }.getOrNull() }?.takeIf { it.isNotEmpty() }
         lockedHost = if (enabled) (if (onHome) CLINT_HOME_HOST else host) else null
-        if (host == null || !choices.remembersSites) return
+        if (host == null) return
         val domain = registeredDomain(host)
+        // 手动关掉内置桌面站后，本会话不再强制打开。
+        if (domain in BUILTIN_DESKTOP_DOMAINS) {
+            if (enabled) builtinOptOuts.remove(domain) else builtinOptOuts.add(domain)
+        }
+        if (!choices.remembersSites) return
         when {
             incognito -> if (enabled) incognitoOptOuts.remove(domain) else incognitoOptOuts.add(domain)
             enabled -> {
@@ -103,6 +113,8 @@ internal class DesktopMode(private val choices: DesktopSiteChoices) {
     }
 
     companion object {
+        private val BUILTIN_DESKTOP_DOMAINS = setOf("kilamanbo.world", "kilamanbo.com")
+
         fun webHostOf(url: String): String? {
             if (!url.startsWith("http") || isClintHomeUrl(url)) return null
             return runCatching { Uri.parse(url).host }.getOrNull()?.takeIf { it.isNotEmpty() }
