@@ -31,7 +31,7 @@
     av: "clint-home-search-state-v1",
     movie: "clint-movie-search-state-v1",
     anime: "clint-anime-search-state-v1",
-    audio: "clint-audio-search-state-v1"
+    audio: "clint-audio-search-state-v2"
   };
   const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
   // Repeat searches within 30 minutes return cached per-source results
@@ -43,7 +43,7 @@
     av: "clint-home-search-cache-v1",
     movie: "clint-movie-search-cache-v1",
     anime: "clint-anime-search-cache-v1",
-    audio: "clint-audio-search-cache-v1"
+    audio: "clint-audio-search-cache-v2"
   };
   const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
   const SEARCH_CACHE_MAX_ENTRIES = 60;
@@ -122,9 +122,9 @@
   // sources have no audio category (checked ac=list on all 17), so
   // only dedicated platforms with login-free JSON search qualify.
   // 猫耳FM dramaapi/search (param is s=) and 喜马拉雅 revision/search
-  // both verified in sandbox; detail pages open on the site (paid
-  // dramas stay paid there, cards label them). 漫播/饭角 web have no
-  // search API, 蜻蜓/懒人 need login/token: direct links only.
+  // both verified in sandbox; detail pages open on the site.
+  // User 2027-01-01: paid content unwanted, free results only, so
+  // parsers drop paid items and paid-only 漫播/饭角 get no direct link.
   const audioSites = [
     { id: "missevan", name: "猫耳FM", kind: "missevan", host: "missevan.com" },
     { id: "ximalaya", name: "喜马拉雅", kind: "ximalaya", host: "ximalaya.com" }
@@ -1484,16 +1484,18 @@
       return { status: "EMPTY", items: [], message: "猫耳FM 没有匹配结果。" };
     }
     const items = [];
-    for (const drama of datas.slice(0, 30)) {
+    for (const drama of datas) {
+      if (items.length >= 30) break;
+      // Free only: pay_type 2 is paid (钻石); any other non-zero
+      // pay_type or a positive price is not proven free, drop it.
+      if (Number(drama?.pay_type || 0) !== 0 || Number(drama?.price || 0) > 0) continue;
       const id = Number(drama?.id);
       const title = String(drama?.name || "").trim();
       if (!title || !Number.isInteger(id) || id <= 0) continue;
       const url = `https://www.missevan.com/mdrama/drama/${id}`;
       if (!allowsUrl(url, site)) continue;
       const cover = String(drama.cover || "").trim();
-      const paid = Number(drama.pay_type) === 2
-        ? `付费${Number(drama.price) > 0 ? ` ${drama.price} 钻石` : ""}` : "";
-      const meta = [drama.type_name, drama.author, drama.newest ? `最新：${drama.newest}` : "", paid]
+      const meta = [drama.type_name, drama.author, drama.newest ? `最新：${drama.newest}` : "", "免费"]
         .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
       items.push({
         title: title.slice(0, 300), url, code: null,
@@ -1502,9 +1504,9 @@
       });
     }
     if (items.length === 0) {
-      return { status: "PARSE_ERROR", items: [], message: "猫耳FM 返回数据，但没有可用条目。" };
+      return { status: "EMPTY", items: [], message: "猫耳FM 没有免费结果（付费已过滤）。" };
     }
-    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果，点标题进猫耳FM详情页收听。` };
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条免费结果，点标题进猫耳FM详情页收听。` };
   }
 
   function parseXimalaya(payload, site) {
@@ -1516,7 +1518,9 @@
       return { status: "EMPTY", items: [], message: "喜马拉雅没有匹配结果。" };
     }
     const items = [];
-    for (const doc of docs.slice(0, 30)) {
+    for (const doc of docs) {
+      if (items.length >= 30) break;
+      if (doc?.is_paid) continue; // free only (user 2027-01-01)
       const id = Number(doc?.id);
       const title = String(doc?.title || "").replace(/<[^>]*>/g, "").trim();
       if (!title || !Number.isInteger(id) || id <= 0) continue;
@@ -1528,7 +1532,7 @@
         doc.category_title,
         Number(doc.tracks) > 0 ? `共 ${doc.tracks} 集` : "",
         doc.is_finished ? "已完结" : "",
-        doc.is_paid ? "付费" : "",
+        "免费",
         doc.nickname
       ].map(value => String(value || "").trim()).filter(Boolean).join(" · ");
       items.push({
@@ -1538,15 +1542,15 @@
       });
     }
     if (items.length === 0) {
-      return { status: "PARSE_ERROR", items: [], message: "喜马拉雅返回数据，但没有可用条目。" };
+      return { status: "EMPTY", items: [], message: "喜马拉雅没有免费结果（付费已过滤）。" };
     }
-    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果，点标题进喜马拉雅详情页收听。` };
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条免费结果，点标题进喜马拉雅详情页收听。` };
   }
 
   async function fetchAudioSource(site, query, signal) {
     const requestUrl = site.kind === "missevan"
-      ? `https://www.missevan.com/dramaapi/search?s=${encodeParam(query)}&p=1&page_size=30`
-      : `https://www.ximalaya.com/revision/search?kw=${encodeParam(query)}&core=album&page=1&rows=20&spellchecker=true&condition=relation&device=web`;
+      ? `https://www.missevan.com/dramaapi/search?s=${encodeParam(query)}&p=1&page_size=50`
+      : `https://www.ximalaya.com/revision/search?kw=${encodeParam(query)}&core=album&page=1&rows=50&spellchecker=true&condition=relation&device=web`;
     if (!allowsUrl(requestUrl, site)) {
       return { status: "PARSE_ERROR", items: [], message: "接口网址不在允许的来源域名。" };
     }
