@@ -181,11 +181,11 @@ jobs:
                   raise SystemExit("Play page must be its own page (play.html)")
               if "assets/clint-ext/home/anime.html" not in archive.namelist():
                   raise SystemExit("Anime page must be its own page (anime.html), not mixed into AV home")
-            if "assets/clint-ext/home/audio.html" not in archive.namelist():
-                raise SystemExit("Audio-drama page must be its own page (audio.html), not mixed into movie/anime/AV")
-            audio_html = archive.read("assets/clint-ext/home/audio.html").decode()
-            if "广播剧搜索" not in audio_html or "missevan.com" not in audio_html:
-                raise SystemExit("audio.html must carry the audio-drama tab and its CSP hosts")
+              if "assets/clint-ext/home/audio.html" not in archive.namelist():
+                  raise SystemExit("Audio-drama page must be its own page (audio.html), not mixed into movie/anime/AV")
+              audio_html = archive.read("assets/clint-ext/home/audio.html").decode()
+              if "广播剧搜索" not in audio_html or "missevan.com" not in audio_html:
+                  raise SystemExit("audio.html must carry the audio-drama tab and its CSP hosts")
               index_html = archive.read("assets/clint-ext/home/index.html").decode()
               if 'href="https://hanime1.me/"' in index_html or 'href="https://www.iwara.tv/"' in index_html:
                   raise SystemExit("里番 site links must live on anime.html, not AV home")
