@@ -30,7 +30,8 @@
   const SEARCH_STATE_KEYS = {
     av: "clint-home-search-state-v1",
     movie: "clint-movie-search-state-v1",
-    anime: "clint-anime-search-state-v1"
+    anime: "clint-anime-search-state-v1",
+    audio: "clint-audio-search-state-v1"
   };
   const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
   // Repeat searches within 30 minutes return cached per-source results
@@ -41,7 +42,8 @@
   const SEARCH_CACHE_KEYS = {
     av: "clint-home-search-cache-v1",
     movie: "clint-movie-search-cache-v1",
-    anime: "clint-anime-search-cache-v1"
+    anime: "clint-anime-search-cache-v1",
+    audio: "clint-audio-search-cache-v1"
   };
   const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
   const SEARCH_CACHE_MAX_ENTRIES = 60;
@@ -113,6 +115,19 @@
     // girigirilove is a SPA; search via its JSON API on the m3u8
     // subdomain (Vod/get_list?vod_name=), detail /detail/<vod_id>.
     { id: "girigiri", name: "GiriGiri爱", host: "girigirilove.com", extraHosts: ["m3u8.girigirilove.com"], makeUrl: q => `https://ani.girigirilove.com/search?q=${encodeParam(q)}`, apiUrl: q => `https://m3u8.girigirilove.com/api.php/Vod/get_list?offset=0&limit=24&vod_name=${encodeParam(q)}`, linkSelector: "a[href*='/detail/']", cardSelector: ".card", detailPath: /^\/detail\/\d+$/, emptySelector: ".no-results, .no-result" }
+  ];
+
+  // Audio-drama page (2027-01-01 user request): own tab, not mixed
+  // into movie/anime/AV. Sources collected first: MacCMS movie
+  // sources have no audio category (checked ac=list on all 17), so
+  // only dedicated platforms with login-free JSON search qualify.
+  // 猫耳FM dramaapi/search (param is s=) and 喜马拉雅 revision/search
+  // both verified in sandbox; detail pages open on the site (paid
+  // dramas stay paid there, cards label them). 漫播/饭角 web have no
+  // search API, 蜻蜓/懒人 need login/token: direct links only.
+  const audioSites = [
+    { id: "missevan", name: "猫耳FM", kind: "missevan", host: "missevan.com" },
+    { id: "ximalaya", name: "喜马拉雅", kind: "ximalaya", host: "ximalaya.com" }
   ];
 
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
@@ -375,20 +390,34 @@
   }
 
   let movieSites = movieSources.concat([LIBVIO_SITE]);
-  let mode = ["movie", "anime"].includes(document.body.dataset.mode)
+  let mode = ["movie", "anime", "audio"].includes(document.body.dataset.mode)
     ? document.body.dataset.mode : "av";
   function activeSites() {
     if (mode === "movie") return movieSites;
     if (mode === "anime") return animeSites;
+    if (mode === "audio") return audioSites;
     return sites;
   }
   function modeHeading() {
     if (mode === "movie") return "电影搜索";
     if (mode === "anime") return "动漫搜索";
+    if (mode === "audio") return "广播剧搜索";
     return "综合搜索";
   }
   function searchStateKey() {
     return SEARCH_STATE_KEYS[mode];
+  }
+
+  // Cold start: the search box must accept taps/IME immediately.
+  // Non-essential work (catalog refresh, recommendations, restoring
+  // a previous result set) runs in idle time after first paint
+  // instead of competing with Gecko startup + first input.
+  function whenIdle(fn, timeout = 1500) {
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(fn, { timeout });
+    } else {
+      setTimeout(fn, 350);
+    }
   }
 
   let generation = 0;
@@ -1446,9 +1475,115 @@
     }
   }
 
+  function parseMissevan(payload, site) {
+    const datas = payload?.info?.Datas;
+    if (!payload?.success || !Array.isArray(datas)) {
+      return { status: "PARSE_ERROR", items: [], message: "猫耳FM 搜索接口没有返回可识别的数据。" };
+    }
+    if (datas.length === 0) {
+      return { status: "EMPTY", items: [], message: "猫耳FM 没有匹配结果。" };
+    }
+    const items = [];
+    for (const drama of datas.slice(0, 30)) {
+      const id = Number(drama?.id);
+      const title = String(drama?.name || "").trim();
+      if (!title || !Number.isInteger(id) || id <= 0) continue;
+      const url = `https://www.missevan.com/mdrama/drama/${id}`;
+      if (!allowsUrl(url, site)) continue;
+      const cover = String(drama.cover || "").trim();
+      const paid = Number(drama.pay_type) === 2
+        ? `付费${Number(drama.price) > 0 ? ` ${drama.price} 钻石` : ""}` : "";
+      const meta = [drama.type_name, drama.author, drama.newest ? `最新：${drama.newest}` : "", paid]
+        .map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      items.push({
+        title: title.slice(0, 300), url, code: null,
+        imageUrl: /^https?:\/\//.test(cover) ? cover : "",
+        meta: meta.slice(0, 200), episodes: []
+      });
+    }
+    if (items.length === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "猫耳FM 返回数据，但没有可用条目。" };
+    }
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果，点标题进猫耳FM详情页收听。` };
+  }
+
+  function parseXimalaya(payload, site) {
+    const docs = payload?.data?.result?.response?.docs;
+    if (!Array.isArray(docs)) {
+      return { status: "PARSE_ERROR", items: [], message: "喜马拉雅搜索接口没有返回可识别的数据。" };
+    }
+    if (docs.length === 0) {
+      return { status: "EMPTY", items: [], message: "喜马拉雅没有匹配结果。" };
+    }
+    const items = [];
+    for (const doc of docs.slice(0, 30)) {
+      const id = Number(doc?.id);
+      const title = String(doc?.title || "").replace(/<[^>]*>/g, "").trim();
+      if (!title || !Number.isInteger(id) || id <= 0) continue;
+      const url = `https://www.ximalaya.com/album/${id}`;
+      if (!allowsUrl(url, site)) continue;
+      let cover = String(doc.cover_path || "").trim();
+      if (cover.startsWith("//")) cover = `https:${cover}`;
+      const meta = [
+        doc.category_title,
+        Number(doc.tracks) > 0 ? `共 ${doc.tracks} 集` : "",
+        doc.is_finished ? "已完结" : "",
+        doc.is_paid ? "付费" : "",
+        doc.nickname
+      ].map(value => String(value || "").trim()).filter(Boolean).join(" · ");
+      items.push({
+        title: title.slice(0, 300), url, code: null,
+        imageUrl: /^https?:\/\//.test(cover) ? cover : "",
+        meta: meta.slice(0, 200), episodes: []
+      });
+    }
+    if (items.length === 0) {
+      return { status: "PARSE_ERROR", items: [], message: "喜马拉雅返回数据，但没有可用条目。" };
+    }
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果，点标题进喜马拉雅详情页收听。` };
+  }
+
+  async function fetchAudioSource(site, query, signal) {
+    const requestUrl = site.kind === "missevan"
+      ? `https://www.missevan.com/dramaapi/search?s=${encodeParam(query)}&p=1&page_size=30`
+      : `https://www.ximalaya.com/revision/search?kw=${encodeParam(query)}&core=album&page=1&rows=20&spellchecker=true&condition=relation&device=web`;
+    if (!allowsUrl(requestUrl, site)) {
+      return { status: "PARSE_ERROR", items: [], message: "接口网址不在允许的来源域名。" };
+    }
+    let response = null;
+    try {
+      response = await fetch(requestUrl, { signal, cache: "no-store", credentials: "omit" });
+      throwIfAborted(signal);
+      if (response.status === 429) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: "来源暂时限制查询，请稍后重试。" };
+      }
+      if (!response.ok) {
+        await cancelResponseBody(response);
+        return { status: "NETWORK_ERROR", items: [], message: `来源返回 HTTP ${response.status}。` };
+      }
+      const body = await readResponseText(response, MAX_HTML_BYTES);
+      if (body.tooLarge) {
+        return { status: "PARSE_ERROR", items: [], message: "接口数据超过安全解析上限。" };
+      }
+      let payload;
+      try { payload = JSON.parse(body.text); } catch (_) {
+        return { status: "PARSE_ERROR", items: [], message: "接口未返回 JSON 数据（可能被验证页拦截）。" };
+      }
+      throwIfAborted(signal);
+      return site.kind === "missevan" ? parseMissevan(payload, site) : parseXimalaya(payload, site);
+    } catch (error) {
+      await cancelResponseBody(response);
+      throw error;
+    }
+  }
+
   async function fetchAndParse(site, query, signal) {
     if (site.kind === "vod" || site.kind === "huaren" || site.kind === "huashijie") {
       return fetchMovieSource(site, query, signal);
+    }
+    if (site.kind === "missevan" || site.kind === "ximalaya") {
+      return fetchAudioSource(site, query, signal);
     }
     const normalizedQuery = normalizeCode(query) || query.trim();
     const openUrl = site.makeUrl(normalizedQuery);
@@ -1804,7 +1939,7 @@
 
   createSourceControls();
   renderHomeSites();
-  void refreshHomeCatalog();
+  whenIdle(() => { void refreshHomeCatalog(); });
   document.getElementById("search-select-all").addEventListener("click", () => {
     selectedCheckboxes().forEach(checkbox => { checkbox.checked = true; });
   });
@@ -1864,7 +1999,7 @@
     const section = document.getElementById("movie-recommend");
     if (section) section.hidden = true;
   }
-  loadRecommendations();
+  whenIdle(() => { void loadRecommendations(); });
 
   document.getElementById("unified-search").addEventListener("click", () => {
     const query = currentQuery();
@@ -1879,11 +2014,14 @@
   // synchronously on the tap that navigates away and on pagehide,
   // since the throttled timer may not fire before unload.
   window.addEventListener("scroll", () => {
-    if (scrollSaveTimer !== null) return;
+    // persistSearchState serializes every result to localStorage;
+    // doing it mid-scroll every 250ms janks scrolling. Save once
+    // scrolling settles (pagehide/visibility still save at once).
+    if (scrollSaveTimer !== null) clearTimeout(scrollSaveTimer);
     scrollSaveTimer = setTimeout(() => {
       scrollSaveTimer = null;
       persistSearchState();
-    }, 250);
+    }, 2000);
   }, { passive: true });
   sourceResults.addEventListener("click", event => {
     if (event.target.closest("a")) persistSearchState();
@@ -1893,7 +2031,8 @@
     if (document.visibilityState === "hidden") persistSearchState();
   });
 
-  // Restore after first paint so opening the home page stays snappy
-  // even with a full saved result set to re-render.
-  requestAnimationFrame(() => setTimeout(restoreSearchState, 0));
+  // Restore in idle time: re-rendering a full saved result set on
+  // cold start used to block the main thread (search box would not
+  // take input until a manual refresh on a warm process).
+  whenIdle(restoreSearchState, 2000);
 })();

@@ -488,7 +488,12 @@ class ClintWebView(
     }
 
     fun reload(bypassCache: Boolean = false) {
-        if (isClintHomeUrl(currentUrl)) return
+        if (isClintHomeUrl(currentUrl)) {
+            // Pull-to-refresh on the homepage used to be a no-op, so a
+            // wedged cold-start home page could not be refreshed.
+            if (!destroyed && session.isOpen) showHome(replace = true)
+            return
+        }
         if (recoverIfNeeded()) return
         if (destroyed || !session.isOpen) return
         if (restoreAfterCrash()) return
@@ -558,6 +563,17 @@ class ClintWebView(
             session.setPriorityHint(GeckoSession.PRIORITY_HIGH)
         }
         session.setFocused(true)
+    }
+
+    // Cold start: the home page can finish loading before the view is
+    // attached/focused, leaving the Gecko session unfocused so taps on
+    // the search box never raise the IME until a manual refresh.
+    // Re-assert active+focused once the home page paints/stops.
+    private fun reassertHomeFocus() {
+        if (destroyed || paused || backgrounded || !isAttachedToWindow) return
+        if (!isClintHomeUrl(currentUrl) || !session.isOpen) return
+        activateSession()
+        if (!geckoView.hasFocus()) geckoView.requestFocus()
     }
 
     private fun deactivateSession() {
@@ -714,6 +730,7 @@ class ClintWebView(
         paused = false
         if (!destroyed && !(isWindowActive() && recoverIfNeeded()) && session.isOpen) {
             activateSession()
+            post { if (!destroyed && isAttachedToWindow && session.isOpen && !paused) activateSession() }
         }
     }
 
@@ -949,6 +966,7 @@ class ClintWebView(
             if ((awaitingRealLoad && (currentUrl.isNullOrEmpty() || isClintHomeUrl(currentUrl))) || recoveryPending || !session.isOpen) return
             pageState.onFinished()
             hideCover()
+            reassertHomeFocus()
             webViewClient?.onPageFinished(this@ClintWebView, currentUrl.orEmpty())
         }
 
@@ -982,6 +1000,7 @@ class ClintWebView(
                 pagePainted = true
             }
             hideCover()
+            reassertHomeFocus()
         }
 
         override fun onTitleChange(session: GeckoSession, title: String?) {

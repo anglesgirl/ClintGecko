@@ -46,8 +46,8 @@ android {
         applicationId = "com.anglesgirl.clintgecko"
         minSdk = 26
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.1.14"
+        versionCode = 27
+        versionName = "1.1.15"
 
         externalNativeBuild {
             cmake {

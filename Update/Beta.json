@@ -1,8 +1,8 @@
 {
-  "version": "1.1.14",
-  "changelog": "# Clint Gecko v1.1.14\n\n- AO3 拆为独立 App，Clint 本体移除 AO3 页签。",
+  "version": "1.1.15",
+  "changelog": "# Clint Gecko v1.1.15\n\n- 新增独立「广播剧搜索」页签（与电影/动漫/AV 分开）：猫耳FM、喜马拉雅双源搜索，封面/作者/最新集或集数/付费标记一目了然，点标题进详情页收听；漫播、饭角直达链接。\n- 修复冷启动主页搜索框点不开输入法（刷新才行）：主页非必要加载改空闲时执行，页面就绪后主动恢复焦点；主页下拉刷新改为真正重载主页。\n- 减轻卡顿：滚动时不再频繁保存搜索状态，页签栏去掉毛玻璃模糊，结果卡片离屏不渲染。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.14/ClintGecko-v1.1.14-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.15/ClintGecko-v1.1.15-arm64-v8a.apk"
   },
-  "versionCode": 26
+  "versionCode": 27
 }
