@@ -666,7 +666,13 @@
     // Hanime.tv search API rejects extension-origin POSTs
     // (NetworkError on device 2026-12-20); present site Origin/Referer.
     var hanimeSearch = /^https:\/\/search\.htv-services\.com\//i.test(d.url || "");
-    if (!dnt && !save && !addHomeHeaders && !libvio && !hanimeSearch) return {};
+    // Audio-drama sources (2027-01-01): 网易云 api needs same-site
+    // Referer or program lists come back empty; B站 api/CDN likewise.
+    var neteaseApi = /^https:\/\/music\.163\.com\/api\//i.test(d.url || "");
+    var biliApi = /^https:\/\/api\.bilibili\.com\//i.test(d.url || "");
+    var biliCdn = /^https:\/\/[^/]*\.bilivideo\.com\//i.test(d.url || "");
+    if (!dnt && !save && !addHomeHeaders && !libvio && !hanimeSearch &&
+        !neteaseApi && !biliApi && !biliCdn) return {};
     var headers = d.requestHeaders || [];
     var changed = false;
     if (homeFetchState && homeFetchState.userAgent) {
@@ -683,6 +689,8 @@
       setHeader(headers, "Referer", "https://hanime.tv/");
       changed = true;
     }
+    if (neteaseApi) { setHeader(headers, "Referer", "https://music.163.com/"); changed = true; }
+    if (biliApi || biliCdn) { setHeader(headers, "Referer", "https://www.bilibili.com/"); changed = true; }
     if (dnt && !hasHeader(headers, "DNT")) { headers.push({ name: "DNT", value: "1" }); changed = true; }
     if (save && !hasHeader(headers, "Save-Data")) { headers.push({ name: "Save-Data", value: "on" }); changed = true; }
     return changed ? { requestHeaders: headers } : {};

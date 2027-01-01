@@ -34,6 +34,12 @@
     return;
   }
 
+  if (payload.back === "audio.html") {
+    const back = document.querySelector(".play-back");
+    if (back) { back.href = "audio.html"; back.textContent = "← 返回广播剧"; }
+    const badge = document.querySelector(".engine-badge");
+    if (badge) badge.textContent = "广播剧播放";
+  }
   titleEl.textContent = payload.title || "—";
   document.title = payload.title || "播放";
   let currentVariant = Math.min(Math.max(payload.current || 0, 0), variants.length - 1);

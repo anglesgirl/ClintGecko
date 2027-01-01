@@ -31,7 +31,7 @@
     av: "clint-home-search-state-v1",
     movie: "clint-movie-search-state-v1",
     anime: "clint-anime-search-state-v1",
-    audio: "clint-audio-search-state-v2"
+    audio: "clint-audio-search-state-v3"
   };
   const SEARCH_STATE_TTL_MS = 30 * 60 * 1000;
   // Repeat searches within 30 minutes return cached per-source results
@@ -43,7 +43,7 @@
     av: "clint-home-search-cache-v1",
     movie: "clint-movie-search-cache-v1",
     anime: "clint-anime-search-cache-v1",
-    audio: "clint-audio-search-cache-v2"
+    audio: "clint-audio-search-cache-v3"
   };
   const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
   const SEARCH_CACHE_MAX_ENTRIES = 60;
@@ -125,9 +125,18 @@
   // both verified in sandbox; detail pages open on the site.
   // User 2027-01-01: paid content unwanted, free results only, so
   // parsers drop paid items and paid-only 漫播/饭角 get no direct link.
+  // 2027-01-01 user verdict: 猫耳/喜马 detail pages "没一个能用的"
+  // (猫耳 audio is DRM HLS, 喜马 web player pushes the app). GitHub
+  // source sweep (musicdl / NeteaseCloudMusicApi / MusicFree plugins)
+  // found login-free direct-stream routes, so playback now happens
+  // in-page: 网易云播客 (djradio search -> programs -> outer mp3),
+  // B站视频区 (search -> pagelist -> dash audio), 喜马免费专辑 RSS
+  // enclosures. 猫耳 stays last as directory-only (DRM, detail page).
   const audioSites = [
-    { id: "missevan", name: "猫耳FM", kind: "missevan", host: "missevan.com" },
-    { id: "ximalaya", name: "喜马拉雅", kind: "ximalaya", host: "ximalaya.com" }
+    { id: "netease", name: "网易云播客", kind: "netease", host: "163.com" },
+    { id: "bilibili", name: "B站广播剧", kind: "bilibili", host: "bilibili.com" },
+    { id: "ximalaya", name: "喜马拉雅", kind: "ximalaya", host: "ximalaya.com" },
+    { id: "missevan", name: "猫耳FM", kind: "missevan", host: "missevan.com" }
   ];
 
   // Movie mode (2026-12-17): collection-site JSON APIs (MacCMS
@@ -473,6 +482,9 @@
         code: item.code || null,
         imageUrl: item.imageUrl || "",
         meta: item.meta || "",
+        audio: item.audio && typeof item.audio === "object"
+          ? { kind: String(item.audio.kind || ""), id: String(item.audio.id || "") }
+          : null,
         episodes: Array.isArray(item.episodes)
           ? item.episodes.slice(0, 300).map(ep => ({ name: ep.name, url: ep.url }))
           : []
@@ -569,6 +581,9 @@
         code: typeof item.code === "string" ? item.code.slice(0, 64) : null,
         imageUrl,
         meta: typeof item.meta === "string" ? item.meta.slice(0, 200) : "",
+        audio: item.audio && ["netease", "bilibili", "ximalaya"].includes(item.audio.kind) &&
+            /^[A-Za-z0-9]{1,32}$/.test(String(item.audio.id || ""))
+          ? { kind: item.audio.kind, id: String(item.audio.id) } : null,
         episodes
       });
     }
@@ -998,6 +1013,30 @@
           persistSearchState();
           openPlayPage(site, item);
         });
+      } else if (item.audio) {
+        // Lazy episode list: fetch direct-stream episodes on click,
+        // then play in-page instead of dumping the user on the
+        // platform detail page (2027-01-01 user verdict).
+        link.addEventListener("click", async event => {
+          event.preventDefault();
+          if (link.dataset.loading) return;
+          link.dataset.loading = "1";
+          const oldState = card.state.textContent;
+          card.state.textContent = `正在拉取《${item.title}》集列表…`;
+          try {
+            const episodes = await fetchAudioEpisodes(item);
+            if (!episodes.length) throw new Error("empty");
+            persistSearchState();
+            openPlayPage(site, { ...item, episodes });
+          } catch (_) {
+            delete link.dataset.loading;
+            card.state.textContent =
+              `《${item.title}》集列表拉取失败，点标题可去原站，或换个源试试。`;
+            card.state.className = "source-result-state network_error";
+            link.removeAttribute("data-loading");
+            setTimeout(() => { card.state.textContent = oldState; }, 6000);
+          }
+        });
       }
       link.append(content);
       card.list.append(link);
@@ -1406,8 +1445,8 @@
         });
       });
     });
-    if (variants.length === 0) {
-      variants.push({
+    if (!variants.some(v => v.episodes[0]?.url === item.episodes[0]?.url)) {
+      variants.unshift({
         sourceName: site.name,
         meta: item.meta || "",
         episodes: item.episodes.slice(0, 300).map(ep => ({ name: ep.name, url: ep.url }))
@@ -1416,7 +1455,8 @@
     }
     try {
       localStorage.setItem(PLAY_KEY, JSON.stringify({
-        title: item.title, current, variants, savedAt: Date.now()
+        title: item.title, current, variants, savedAt: Date.now(),
+        back: mode === "audio" ? "audio.html" : "movie.html"
       }));
     } catch (_) {}
     persistSearchState();
@@ -1538,19 +1578,179 @@
       items.push({
         title: title.slice(0, 300), url, code: null,
         imageUrl: /^https?:\/\//.test(cover) ? cover : "",
-        meta: meta.slice(0, 200), episodes: []
+        meta: meta.slice(0, 200), episodes: [], audio: { kind: "ximalaya", id: String(id) }
       });
     }
     if (items.length === 0) {
       return { status: "EMPTY", items: [], message: "喜马拉雅没有免费结果（付费已过滤）。" };
     }
-    return { status: "SUCCESS", items, message: `找到 ${items.length} 条免费结果，点标题进喜马拉雅详情页收听。` };
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条免费结果，点标题拉集列表页内播放。` };
+  }
+
+
+  function parseNetease(payload, site) {
+    const radios = payload?.result?.djRadios;
+    if (!Array.isArray(radios)) {
+      return { status: "PARSE_ERROR", items: [], message: "网易云播客搜索接口没有返回可识别的数据。" };
+    }
+    const items = [];
+    for (const radio of radios) {
+      if (items.length >= 30) break;
+      if (Number(radio?.radioFeeType || 0) !== 0) continue; // free only
+      const id = Number(radio?.id);
+      const title = String(radio?.name || "").trim();
+      if (!title || !Number.isInteger(id) || id <= 0) continue;
+      const url = `https://music.163.com/#/djradio?id=${id}`;
+      const cover = String(radio.picUrl || "").trim().replace(/^http:/, "https:");
+      const meta = [
+        Number(radio.programCount) > 0 ? `共 ${radio.programCount} 集` : "",
+        "免费", radio.dj?.nickname
+      ].map(v => String(v || "").trim()).filter(Boolean).join(" · ");
+      items.push({
+        title: title.slice(0, 300), url, code: null,
+        imageUrl: /^https:\/\//.test(cover) ? cover : "",
+        meta: meta.slice(0, 200), episodes: [],
+        audio: { kind: "netease", id: String(id) }
+      });
+    }
+    if (items.length === 0) {
+      return { status: radios.length ? "EMPTY" : "EMPTY", items: [],
+        message: radios.length ? "网易云播客没有免费结果（付费已过滤）。" : "网易云播客没有匹配结果。" };
+    }
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条免费结果，点标题拉集列表页内播放。` };
+  }
+
+  function parseBilibili(payload, site) {
+    const groups = payload?.data?.result;
+    if (!Array.isArray(groups)) {
+      return { status: "PARSE_ERROR", items: [], message: "B站搜索接口没有返回可识别的数据（可能被风控）。" };
+    }
+    const videos = groups.find(g => g?.result_type === "video")?.data;
+    if (!Array.isArray(videos) || videos.length === 0) {
+      return { status: "EMPTY", items: [], message: "B站没有匹配结果。" };
+    }
+    const items = [];
+    for (const video of videos) {
+      if (items.length >= 30) break;
+      const bvid = String(video?.bvid || "").trim();
+      const title = String(video?.title || "").replace(/<[^>]*>/g, "").trim();
+      if (!title || !/^BV[0-9A-Za-z]{10}$/.test(bvid)) continue;
+      // Drop obvious non-drama noise (讲解/点播/无声) when present.
+      if (video.is_pay || video.badgepay) continue; // free only
+      if (/讲解|点播|无声版|reaction/i.test(title)) continue;
+      let cover = String(video.pic || "").trim();
+      if (cover.startsWith("//")) cover = `https:${cover}`;
+      cover = cover.replace(/^http:/, "https:");
+      const meta = [video.duration ? `时长 ${video.duration}` : "", "免费", video.author]
+        .map(v => String(v || "").trim()).filter(Boolean).join(" · ");
+      items.push({
+        title: title.slice(0, 300),
+        url: `https://www.bilibili.com/video/${bvid}`, code: null,
+        imageUrl: /^https:\/\//.test(cover) ? cover : "",
+        meta: meta.slice(0, 200), episodes: [],
+        audio: { kind: "bilibili", id: bvid }
+      });
+    }
+    if (items.length === 0) {
+      return { status: "EMPTY", items: [], message: "B站没有可用结果。" };
+    }
+    return { status: "SUCCESS", items, message: `找到 ${items.length} 条结果，点标题拉分P页内播放（只放音频）。` };
+  }
+
+  async function fetchJson(url, timeoutMs) {
+    const resp = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs || 12000),
+      cache: "no-store", credentials: "omit"
+    });
+    if (!resp.ok) throw new Error(`http ${resp.status}`);
+    return resp.json();
+  }
+
+  // Direct-stream episode lists, fetched on click (stream URLs for
+  // B站 expire, so never cache them in search results).
+  async function fetchAudioEpisodes(item) {
+    const kind = item.audio?.kind;
+    const id = String(item.audio?.id || "");
+    if (kind === "netease") {
+      const episodes = [];
+      for (let offset = 0; offset < 300; offset += 100) {
+        const payload = await fetchJson(
+          `https://music.163.com/api/dj/program/byradio?radioId=${id}&limit=100&offset=${offset}&asc=true`);
+        const programs = Array.isArray(payload?.programs) ? payload.programs : [];
+        for (const program of programs) {
+          const song = program?.mainSong;
+          if (!song || Number(song.fee || 0) !== 0) continue;
+          const songId = Number(song.id);
+          if (!Number.isInteger(songId) || songId <= 0) continue;
+          episodes.push({
+            name: String(program.name || song.name || `第${episodes.length + 1}集`).slice(0, 64),
+            url: `https://music.163.com/song/media/outer/url?id=${songId}.mp3`
+          });
+        }
+        if (programs.length < 100) break;
+      }
+      return episodes;
+    }
+    if (kind === "bilibili") {
+      const payload = await fetchJson(
+        `https://api.bilibili.com/x/player/pagelist?bvid=${id}`);
+      const pages = (Array.isArray(payload?.data) ? payload.data : []).slice(0, 60);
+      const episodes = new Array(pages.length);
+      let next = 0;
+      async function worker() {
+        while (next < pages.length) {
+          const index = next++;
+          const page = pages[index];
+          try {
+            const play = await fetchJson(
+              `https://api.bilibili.com/x/player/playurl?bvid=${id}&cid=${page.cid}&fnval=16`);
+            const audios = play?.data?.dash?.audio;
+            if (Array.isArray(audios) && audios.length) {
+              const best = audios.slice().sort((a, b) => Number(b.id) - Number(a.id))[0];
+              const url = String(best.baseUrl || best.base_url || "");
+              if (/^https:\/\//.test(url)) {
+                episodes[index] = {
+                  name: String(page.part || `P${index + 1}`).slice(0, 64), url
+                };
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+      return episodes.filter(Boolean);
+    }
+    if (kind === "ximalaya") {
+      // Free albums expose a podcast RSS with enclosure direct links;
+      // paid albums were already filtered out at search time.
+      const resp = await fetch(`https://www.ximalaya.com/album/${id}.xml`, {
+        signal: AbortSignal.timeout(20000), cache: "no-store", credentials: "omit"
+      });
+      if (!resp.ok) throw new Error(`http ${resp.status}`);
+      const text = await resp.text();
+      const doc = new DOMParser().parseFromString(text, "text/xml");
+      const episodes = [];
+      doc.querySelectorAll("item").forEach(node => {
+        const url = node.querySelector("enclosure")?.getAttribute("url") || "";
+        const name = node.querySelector("title")?.textContent?.trim() || "";
+        if (/^https:\/\//.test(url)) {
+          episodes.push({ name: (name || `第${episodes.length + 1}集`).slice(0, 64), url });
+        }
+      });
+      // RSS is newest-first; play oldest-first like a drama series.
+      return episodes.reverse().slice(0, 300);
+    }
+    return [];
   }
 
   async function fetchAudioSource(site, query, signal) {
     const requestUrl = site.kind === "missevan"
       ? `https://www.missevan.com/dramaapi/search?s=${encodeParam(query)}&p=1&page_size=50`
-      : `https://www.ximalaya.com/revision/search?kw=${encodeParam(query)}&core=album&page=1&rows=50&spellchecker=true&condition=relation&device=web`;
+      : site.kind === "netease"
+        ? `https://music.163.com/api/search/get?s=${encodeParam(query)}&type=1009`
+        : site.kind === "bilibili"
+          ? `https://api.bilibili.com/x/web-interface/search/all/v2?keyword=${encodeParam(query)}`
+          : `https://www.ximalaya.com/revision/search?kw=${encodeParam(query)}&core=album&page=1&rows=50&spellchecker=true&condition=relation&device=web`;
     if (!allowsUrl(requestUrl, site)) {
       return { status: "PARSE_ERROR", items: [], message: "接口网址不在允许的来源域名。" };
     }
@@ -1575,7 +1775,10 @@
         return { status: "PARSE_ERROR", items: [], message: "接口未返回 JSON 数据（可能被验证页拦截）。" };
       }
       throwIfAborted(signal);
-      return site.kind === "missevan" ? parseMissevan(payload, site) : parseXimalaya(payload, site);
+      return site.kind === "missevan" ? parseMissevan(payload, site)
+        : site.kind === "netease" ? parseNetease(payload, site)
+        : site.kind === "bilibili" ? parseBilibili(payload, site)
+        : parseXimalaya(payload, site);
     } catch (error) {
       await cancelResponseBody(response);
       throw error;
@@ -1586,7 +1789,7 @@
     if (site.kind === "vod" || site.kind === "huaren" || site.kind === "huashijie") {
       return fetchMovieSource(site, query, signal);
     }
-    if (site.kind === "missevan" || site.kind === "ximalaya") {
+    if (["missevan", "ximalaya", "netease", "bilibili"].includes(site.kind)) {
       return fetchAudioSource(site, query, signal);
     }
     const normalizedQuery = normalizeCode(query) || query.trim();
@@ -2005,19 +2208,19 @@
   }
   whenIdle(() => { void loadRecommendations(); });
 
-  // 广播剧推荐 (audio page): free missevan dramas, click goes
-  // straight to the detail/playback page. Failure hides section.
+  // 广播剧推荐 (audio page): free 网易云播客 dramas, click fetches
+  // episodes and plays in-page. Failure hides the section.
   async function loadAudioRecommendations() {
     const grid = document.getElementById("audio-recommend-grid");
     if (!grid || mode !== "audio") return;
     try {
       const resp = await fetch(
-        "https://www.missevan.com/dramaapi/search?s=" +
-          encodeParam("广播剧") + "&p=1&page_size=50",
+        "https://music.163.com/api/search/get?s=" +
+          encodeParam("广播剧") + "&type=1009",
         { signal: AbortSignal.timeout(8000), credentials: "omit" });
       if (!resp.ok) throw new Error("http");
       const site = audioSites[0];
-      const parsed = parseMissevan(await resp.json(), site);
+      const parsed = parseNetease(await resp.json(), site);
       const list = parsed.items.slice(0, 12);
       if (!list.length) throw new Error("empty");
       grid.textContent = "";
@@ -2039,11 +2242,20 @@
         card.appendChild(name);
         const remarks = document.createElement("span");
         remarks.className = "recommend-remarks";
-        remarks.textContent = "免费 · 猫耳FM";
+        remarks.textContent = "免费 · 网易云播客 · 点开播放";
         card.appendChild(remarks);
-        card.addEventListener("click", () => {
-          input.value = item.title;
-          window.location.href = item.url;
+        card.addEventListener("click", async () => {
+          if (card.dataset.loading) return;
+          card.dataset.loading = "1";
+          remarks.textContent = "正在拉集列表…";
+          try {
+            const episodes = await fetchAudioEpisodes(item);
+            if (!episodes.length) throw new Error("empty");
+            openPlayPage(site, { ...item, episodes });
+          } catch (_) {
+            delete card.dataset.loading;
+            remarks.textContent = "拉取失败，点标题去搜索试试";
+          }
         });
         grid.appendChild(card);
       });

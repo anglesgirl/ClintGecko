@@ -1,8 +1,8 @@
 {
-  "version": "1.1.17",
-  "changelog": "# Clint Gecko v1.1.17\n\n- 更新下载改走镜像 + 自家多线程下载器（以前是单线程直下，所以慢），下完自动拉起安装。\n- 广播剧页新增免费推荐，点一下直达播放页。\n- 喜马拉雅默认桌面模式打开，首次播放不再弹 App 下载。",
+  "version": "1.1.18",
+  "changelog": "# Clint Gecko v1.1.18\n\n- 广播剧换源：新增网易云播客、B站广播剧，免费、点标题拉集列表页内直接播放，不再跳平台详情页弹下载。\n- 喜马拉雅免费专辑点开页内选集播放；猫耳FM保留目录搜索。\n- 广播剧推荐改网易云免费剧，点开直接播放。",
   "downloads": {
-    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.17/ClintGecko-v1.1.17-arm64-v8a.apk"
+    "arm64-v8a": "https://gh.anglesya.win/anglesgirl/ClintGecko/releases/download/v1.1.18/ClintGecko-v1.1.18-arm64-v8a.apk"
   },
-  "versionCode": 29
+  "versionCode": 30
 }
